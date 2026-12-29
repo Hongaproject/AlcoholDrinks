@@ -5,6 +5,7 @@ import Story from "./Story/Story";
 import SojuStory from "./Story/SojuStory";
 import BeerStory from "./Story/BeerStory";
 import MakgeolliStory from "./Story/MakgeolliStory";
+import LiquorStory from "./Story/LiquorStory";
 import Company from "./Company/Company";
 import SojuGuide from "./Guide/SojuGuide";
 import BeerGuide from "./Guide/BeerGuide";
@@ -43,6 +44,10 @@ function App() {
                 {
                     path: "/story/makgeolli",
                     element: <MakgeolliStory />,
+                },
+                {
+                    path: "/story/liquor",
+                    element: <LiquorStory />,
                 },
                 {
                     path: "/brand/all",

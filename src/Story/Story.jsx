@@ -168,7 +168,7 @@ const MarketImgW = styled.div`
 // ----- 주류 역사 섹션 반응형 적용 -----
 const AlcoholSort = styled.div`
     width: 100%;
-    height: 550px;
+    min-height: 550px;
     box-sizing: border-box;
     background: rgba(255, 255, 255, 0.3);
     border-radius: 5px;
@@ -192,20 +192,20 @@ const AlcoholSort = styled.div`
 
 const AlcoholWrapper = styled.div`
     width: 100%;
-    height: 400px;
+    min-height: 400px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 60px;
 
     @media ${device.desktop} {
-        max-width: 900px;
+        max-width: 1100px;
         gap: 40px;
     }
     @media ${device.laptop} {
         max-width: 700px;
         gap: 30px;
-        height: 300px; /* 원 크기에 맞게 높이 조정 */
     }
     @media ${device.tablet} {
         height: auto;
@@ -243,8 +243,8 @@ const Overlay = styled.div`
 // 원형 이미지 컴포넌트의 크기 반응형 조정
 const BaseAlcoholCircle = styled.div`
     position: relative;
-    width: 300px;
-    height: 300px;
+    width: 240px;
+    height: 240px;
     background-color: #fff;
     border-radius: 50%;
     overflow: hidden;
@@ -283,6 +283,7 @@ const BaseAlcoholCircle = styled.div`
 const Soju = styled(BaseAlcoholCircle)``;
 const Beer = styled(BaseAlcoholCircle)``;
 const Makgeolli = styled(BaseAlcoholCircle)``;
+const Liquor = styled(BaseAlcoholCircle)``;
 
 export default function Story() {
     const { imageSrc, loading, error } = useCloudinaryImages([
@@ -291,6 +292,7 @@ export default function Story() {
         "jinro_bexnug",
         "hite_an9nj4",
         "jipeng_ugwtwn",
+        "dokdo_aovji0",
     ]);
 
     if (loading) return <p>이미지를 불러오는 중...</p>;
@@ -407,6 +409,22 @@ export default function Story() {
                             )}
                             <Overlay className="overlay">막걸리의 역사</Overlay>
                         </Makgeolli>
+                    </Link>
+                    <Link to="/story/liquor">
+                        <Liquor>
+                            {imageSrc[5] && (
+                                <img
+                                    src={imageSrc[5]}
+                                    alt="독도소주"
+                                    style={{
+                                        width: "100%",
+                                        height: "100%",
+                                        objectFit: "cover",
+                                    }}
+                                />
+                            )}
+                            <Overlay className="overlay">증류주의 역사</Overlay>
+                        </Liquor>
                     </Link>
                 </AlcoholWrapper>
             </AlcoholSort>

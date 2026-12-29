@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { device } from "../breakpoints";
+import StoryNav from "./StoryNav";
 
 const Container = styled.div`
     width: 100%;
@@ -47,32 +48,6 @@ const Title = styled.h1`
     font-size: 48px;
     text-align: center;
 `;
-const TitleNav = styled.nav`
-    width: 800px;
-    height: auto;
-    border-bottom: 2px solid #000;
-    margin-top: 120px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 80px;
-
-    @media ${device.laptop} {
-        max-width: 780px;
-    }
-    @media ${device.tablet} {
-        max-width: 700px;
-    }
-    @media ${device.mobile} {
-        max-width: 380px;
-    }
-`;
-const TitleNavL = styled.div`
-    font-size: 22px;
-    padding-bottom: 20px;
-    color: ${({ active }) => (active ? "#0066D3" : "#000")};
-`;
-
 const TitleSub = styled.h2`
     font-size: 40px;
     text-align: center;
@@ -92,7 +67,9 @@ const TitleDes = styled.p`
 `;
 
 const MakgeolliGuide = styled.button`
-    width: 400px;
+    width: 100%;
+    max-width: 400px;
+    padding: 0 24px;
     height: 85px;
     background-color: #c0deff;
     color: #000;
@@ -109,20 +86,7 @@ export default function MakgeolliStory() {
         <Container>
             <TitleMain>
                 <Title>주류의 역사</Title>
-                <TitleNav>
-                    <Link to="/story/soju" style={{ textDecoration: "none" }}>
-                        <TitleNavL>소주</TitleNavL>
-                    </Link>
-                    <Link to="/story/beer" style={{ textDecoration: "none" }}>
-                        <TitleNavL>맥주</TitleNavL>
-                    </Link>
-                    <Link
-                        to="/story/makgeolli"
-                        style={{ textDecoration: "none" }}
-                    >
-                        <TitleNavL active={true}>막걸리</TitleNavL>
-                    </Link>
-                </TitleNav>
+                <StoryNav current="makgeolli" />
                 <TitleSub>막걸리</TitleSub>
                 <TitleDes>
                     막걸리는 대한민국에서 가장 오래된 술 입니다. 삼국시대부터

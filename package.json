@@ -44,5 +44,8 @@
         "@testing-library/user-event": "^13.5.0",
         "prettier": "^3.3.3",
         "react-scripts": "^5.0.1"
+    },
+    "engines": {
+        "node": "24.x"
     }
 }

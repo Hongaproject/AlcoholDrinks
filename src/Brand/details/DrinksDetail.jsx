@@ -489,7 +489,9 @@ export default function DrinksDetail() {
                             </ProductCTS>
                             <ProductCTS>
                                 <ProductCTitle>용량</ProductCTitle>
-                                <ProductCSpan>{alcoholItem.netw}</ProductCSpan>
+                                <ProductCSpan>
+                                    {alcoholItem.netw || "정보 없음"}
+                                </ProductCSpan>
                             </ProductCTS>
                         </ProductContent>
                     </ProductDiv>

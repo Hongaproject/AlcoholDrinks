@@ -14,7 +14,7 @@ export const CATEGORY_LABEL = {
     new: "신제품",
 };
 
-const CACHE_KEY = "drinks-v1";
+const CACHE_KEY = "drinks-v2";
 let cache = null; // 한 번 읽은 상품은 페이지를 옮겨도 다시 읽지 않음
 
 const loadCategory = async (category) => {

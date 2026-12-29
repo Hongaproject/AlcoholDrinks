@@ -24,7 +24,9 @@ const readJson = (name) =>
     );
 
 const uploadToFirestore = async () => {
-    const datasetNames = [
+    // 이름을 적으면 그 데이터만 올림. 예: npm run upload-json -- brandsoju
+    const requested = process.argv.slice(2);
+    const allNames = [
         "brandsoju",
         "brandbeer",
         "brandmakgeolli",
@@ -33,7 +35,12 @@ const uploadToFirestore = async () => {
         "company",
     ];
 
-    for (const name of datasetNames) {
+    const unknown = requested.filter((name) => !allNames.includes(name));
+    if (unknown.length > 0) {
+        throw new Error(`알 수 없는 데이터: ${unknown.join(", ")}`);
+    }
+
+    for (const name of requested.length > 0 ? requested : allNames) {
         try {
             const data = readJson(name);
             const docRef = db.collection("brandlistdata").doc(name);
@@ -41,8 +48,12 @@ const uploadToFirestore = async () => {
             console.log(`✅ ${name}.json 업로드 완료`);
         } catch (error) {
             console.error(`❌ ${name}.json 업로드 실패`, error);
+            process.exitCode = 1;
         }
     }
 };
 
-uploadToFirestore();
+uploadToFirestore().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+});

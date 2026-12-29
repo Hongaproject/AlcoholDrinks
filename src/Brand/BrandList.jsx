@@ -595,7 +595,9 @@ export default function BrandList({ category }) {
                                         <Spec>
                                             <strong>{item.alcohol}</strong>
                                             <span>
-                                                {item.style}, {item.netw}
+                                                {[item.style, item.netw]
+                                                    .filter(Boolean)
+                                                    .join(", ")}
                                             </span>
                                         </Spec>
                                     </CardLink>

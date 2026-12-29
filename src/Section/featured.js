@@ -20,7 +20,7 @@ export const FEATURED = [
         id: 1,
         name: "참이슬 후레쉬",
         company: "하이트진로",
-        alcohol: "16%",
+        alcohol: "15.7%",
         style: "희석주",
         volume: "360ml",
         tint: "#cfe8d5",

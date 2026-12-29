@@ -56,8 +56,6 @@ export function AwardBadge({ awards }) {
 }
 
 const TableBox = styled.section`
-    margin-top: 48px;
-
     h2 {
         margin-bottom: 12px;
         font-size: 22px;

@@ -2,16 +2,9 @@ import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import Section from "./Section/Section";
 import Layout from "./Layout/Layout";
 import Story from "./Story/Story";
-import SojuStory from "./Story/SojuStory";
-import BeerStory from "./Story/BeerStory";
-import MakgeolliStory from "./Story/MakgeolliStory";
-import LiquorStory from "./Story/LiquorStory";
 import Company from "./Company/Company";
-import SojuGuide from "./Guide/SojuGuide";
-import BeerGuide from "./Guide/BeerGuide";
-import MakgeolliGuide from "./Guide/MakgeolliGuide";
 import DrinksDetail from "./Brand/details/DrinksDetail";
-import SBMGuide from "./Guide/SBMGuide";
+import Guide from "./Guide/Guide";
 import BrandList from "./Brand/BrandList";
 import Login from "./auth/Login";
 import SignUp from "./auth/SignUp";
@@ -31,23 +24,23 @@ function App() {
                 },
                 {
                     path: "/story",
-                    element: <Story />,
+                    element: <Story category="soju" />,
                 },
                 {
                     path: "/story/soju",
-                    element: <SojuStory />,
+                    element: <Story category="soju" />,
                 },
                 {
                     path: "/story/beer",
-                    element: <BeerStory />,
+                    element: <Story category="beer" />,
                 },
                 {
                     path: "/story/makgeolli",
-                    element: <MakgeolliStory />,
+                    element: <Story category="makgeolli" />,
                 },
                 {
                     path: "/story/liquor",
-                    element: <LiquorStory />,
+                    element: <Story category="liquor" />,
                 },
                 {
                     path: "/brand/all",
@@ -83,19 +76,23 @@ function App() {
                 },
                 {
                     path: "/guide",
-                    element: <SBMGuide />,
+                    element: <Guide category="all" />,
                 },
                 {
                     path: "/guide/soju",
-                    element: <SojuGuide />,
+                    element: <Guide category="soju" />,
                 },
                 {
                     path: "/guide/beer",
-                    element: <BeerGuide />,
+                    element: <Guide category="beer" />,
                 },
                 {
                     path: "/guide/makgeolli",
-                    element: <MakgeolliGuide />,
+                    element: <Guide category="makgeolli" />,
+                },
+                {
+                    path: "/guide/liquor",
+                    element: <Guide category="liquor" />,
                 },
             ],
         },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { useUserContext } from "../auth/Context/UserContext";
@@ -361,7 +361,10 @@ export default function BrandList({ category }) {
     const { drinks, loading, error, retry } = useDrinks();
     const navigate = useNavigate();
 
-    const [query, setQuery] = useState("");
+    // 제조사 페이지에서 넘어온 검색어(?q=)가 있으면 바로 적용
+    const [searchParams] = useSearchParams();
+    const linkedQuery = (searchParams.get("q") || "").slice(0, 50);
+    const [query, setQuery] = useState(linkedQuery);
     const [bandId, setBandId] = useState("all");
     const [sorted, setSorted] = useState(false);
     const [awardOnly, setAwardOnly] = useState(false); // 수상작만 보기
@@ -369,6 +372,10 @@ export default function BrandList({ category }) {
     const [pendingKey, setPendingKey] = useState(""); // 저장 처리 중인 상품
     const [toast, setToast] = useState("");
     const loader = useRef(null);
+
+    useEffect(() => {
+        if (linkedQuery) setQuery(linkedQuery);
+    }, [linkedQuery]);
 
     useEffect(() => {
         loadFavoriteCounts();

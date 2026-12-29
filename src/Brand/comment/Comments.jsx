@@ -16,24 +16,24 @@ const Container = styled.div`
     display: flex;
     gap: 10px;
     flex-direction: column;
-    margin-top: 80px;
 `;
 
 const PaginationControls = styled.div`
     display: flex;
     justify-content: center;
     align-items: center;
-    margin-top: 20px;
-
-    @media (max-width: 768px) {
-        margin-top: 80px;
-    }
+    margin-top: 12px;
 `;
 
 const PaginationButton = styled.button`
-    background-color: #fff;
-    border: 1px solid #ddd;
-    padding: 10px 20px;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid #bfc5da;
+    border-radius: 8px;
+    color: #1b2038;
+    background: #fff;
+    font-family: inherit;
+    font-size: 16px;
     margin: 0 5px;
     cursor: pointer;
     &:disabled {
@@ -43,7 +43,7 @@ const PaginationButton = styled.button`
 `;
 
 const PageNumber = styled.span`
-    font-size: 18px;
+    font-size: 16px;
     margin: 0 10px;
 `;
 
@@ -158,23 +158,27 @@ export default function Comments({ category, productId, newText }) {
                     onDeleted={handleDeleted}
                 />
             ))}
-            <PaginationControls role="navigation" aria-label="페이지네이션">
-                <PaginationButton
-                    onClick={() => setCurrentPage((prev) => prev - 1)}
-                    disabled={currentPage === 1 || loading}
-                    aria-label="이전 페이지 이동"
-                >
-                    이전
-                </PaginationButton>
-                <PageNumber aria-live="polite">{currentPage}페이지</PageNumber>
-                <PaginationButton
-                    onClick={() => setCurrentPage((prev) => prev + 1)}
-                    disabled={!hasNext || loading}
-                    aria-label="다음 페이지 이동"
-                >
-                    다음
-                </PaginationButton>
-            </PaginationControls>
+            {(currentPage > 1 || hasNext) && (
+                <PaginationControls role="navigation" aria-label="페이지네이션">
+                    <PaginationButton
+                        onClick={() => setCurrentPage((prev) => prev - 1)}
+                        disabled={currentPage === 1 || loading}
+                        aria-label="이전 페이지 이동"
+                    >
+                        이전
+                    </PaginationButton>
+                    <PageNumber aria-live="polite">
+                        {currentPage}페이지
+                    </PageNumber>
+                    <PaginationButton
+                        onClick={() => setCurrentPage((prev) => prev + 1)}
+                        disabled={!hasNext || loading}
+                        aria-label="다음 페이지 이동"
+                    >
+                        다음
+                    </PaginationButton>
+                </PaginationControls>
+            )}
         </Container>
     );
 }

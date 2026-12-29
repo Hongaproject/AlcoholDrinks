@@ -360,7 +360,7 @@ export default function Section() {
                     </MoreLink>
                     <MoreLink to="/story">
                         <strong>
-                            소주, 맥주, 막걸리가
+                            우리 술이
                             <br />
                             걸어온 길
                         </strong>

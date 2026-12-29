@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { auth } from "../firebase";
 import { useUserContext } from "./Context/UserContext";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 const Container = styled.div`
     width: 100%;
@@ -195,9 +195,6 @@ export default function Profile() {
     const { user, savedItems } = useUserContext(); // Context에서 사용자 및 저장된 정보 가져옴
     const navigate = useNavigate();
     const storeProductRef = useRef(null);
-    const [isDrag, setIsDrag] = useState(false);
-    const [startX, setStartX] = useState(0);
-    const [scrollLR, setScrollLR] = useState(0);
 
     // 방향에 따라 컨테이너를 스크롤 할 수 있는 스크롤 함수
     const scroll = (direction) => {
@@ -305,7 +302,9 @@ export default function Profile() {
                             </PrevButton>
                             <StoreProduct ref={storeProductRef}>
                                 {savedItems.map((item) => (
-                                    <StoreItem key={item.id}>
+                                    <StoreItem
+                                        key={`${item.category}-${item.id}`}
+                                    >
                                         <Link
                                             to={`/brand/detail/${item.category}/${item.id}`}
                                             style={{

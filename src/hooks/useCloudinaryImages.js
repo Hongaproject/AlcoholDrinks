@@ -1,27 +1,13 @@
-import { useEffect, useState } from "react";
+const cloudName = process.env.REACT_APP_CLOUDINARY_CLOUD_NAME;
 
+// Cloudinary 이미지 ID를 주소로 변환
 export default function useCloudinaryImages(publicIds) {
-    const [imageSrc, setImageSrc] = useState(
-        new Array(publicIds.length).fill(""),
-    );
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    const cloudName = process.env.REACT_APP_CLOUDINARY_CLOUD_NAME;
-
-    useEffect(() => {
-        try {
-            const urls = publicIds.map(
-                (id) =>
-                    `https://res.cloudinary.com/${cloudName}/image/upload/${id}`,
-            );
-            setImageSrc(urls);
-            setLoading(false);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "An error occurred");
-            setLoading(false);
-        }
-    }, [cloudName, publicIds.join(",")]);
-
-    return { imageSrc, loading, error };
+    return {
+        imageSrc: publicIds.map(
+            (id) =>
+                `https://res.cloudinary.com/${cloudName}/image/upload/${id}`,
+        ),
+        loading: false,
+        error: null,
+    };
 }

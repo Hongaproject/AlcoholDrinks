@@ -500,9 +500,6 @@ const Soju = styled.div`
 `;
 
 export default function SBMGuide() {
-    const imgError = (e) => {
-        e.target.src = "/img/imgnone.png";
-    };
     const { imageSrc, loading, error } = useCloudinaryImages([
         "jinro_bexnug",
         "hite_an9nj4",

@@ -346,12 +346,10 @@ const Toast = styled.div`
 export default function BrandList({ category }) {
     const {
         user,
-        saveItem,
         savedItems,
-        removeItem,
         favoriteCounts,
-        incrementFavoriteCount,
-        decrementFavoriteCount,
+        loadFavoriteCounts,
+        toggleFavorite,
     } = useUserContext();
     const { drinks, loading, error, retry } = useDrinks();
     const navigate = useNavigate();
@@ -363,6 +361,10 @@ export default function BrandList({ category }) {
     const [pendingKey, setPendingKey] = useState(""); // 저장 처리 중인 상품
     const [toast, setToast] = useState("");
     const loader = useRef(null);
+
+    useEffect(() => {
+        loadFavoriteCounts();
+    }, [loadFavoriteCounts]);
 
     // 신제품은 다른 카테고리와 겹치므로 전체에서는 제외
     const counts = useMemo(() => {
@@ -449,23 +451,21 @@ export default function BrandList({ category }) {
         }
         if (pendingKey) return; // 연속 클릭으로 숫자가 어긋나는 것 방지
 
-        const saved = isSaved(item);
         setPendingKey(`${item.category}-${item.id}`);
-        const done = saved
-            ? await removeItem(item.id, item.category)
-            : await saveItem(item);
-
-        if (done) {
-            await (saved
-                ? decrementFavoriteCount(item.category, item.id)
-                : incrementFavoriteCount(item.category, item.id));
-        }
+        const { ok, saved, needsVerification } = await toggleFavorite(item);
         setPendingKey("");
-        if (!done) setToast("처리하지 못했습니다. 다시 시도해주세요.");
-        else
-            setToast(
-                saved ? "상품이 삭제되었습니다." : "상품이 저장되었습니다.",
+
+        if (needsVerification) {
+            alert(
+                "이메일 인증 후 좋아요를 누를 수 있습니다. 메일함에서 인증 링크를 확인해주세요.",
             );
+        } else if (!ok) {
+            setToast("처리하지 못했습니다. 다시 시도해주세요.");
+        } else {
+            setToast(
+                saved ? "상품이 저장되었습니다." : "상품이 삭제되었습니다.",
+            );
+        }
     };
 
     return (

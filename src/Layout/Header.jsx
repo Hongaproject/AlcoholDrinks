@@ -308,7 +308,7 @@ function SearchDialog({ onClose }) {
                                 onClick={onClose}
                             >
                                 <img
-                                    src={bottleImage(item.url, 160)}
+                                    src={bottleImage(item.url, 480)}
                                     alt=""
                                     onError={showFallbackImage}
                                 />

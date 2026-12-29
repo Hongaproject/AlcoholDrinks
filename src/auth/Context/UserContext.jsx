@@ -1,12 +1,17 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useState,
+} from "react";
 import { auth, db } from "../../firebase";
 import {
-    arrayUnion,
+    FieldPath,
     doc,
     getDoc,
     runTransaction,
     setDoc,
-    updateDoc,
     writeBatch,
 } from "firebase/firestore";
 import {
@@ -19,6 +24,9 @@ import {
     updateProfile,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
+import { MINUTE, readCache, writeCache } from "../../utils/cache";
+
+const COUNTS_KEY = "favorite-counts-v1";
 
 // UserContext 생성
 // 애플리케이션 전역 상태를 관리하는데 사용
@@ -63,123 +71,115 @@ export const UserProvider = ({ children }) => {
         return () => unsubscribe(); // 언마운트시 해제
     }, []);
 
-    // 저장 상품 숫자 초기화
-    useEffect(() => {
-        const fetchFavoriteCounts = async () => {
-            try {
-                const countsDocRef = doc(db, "favoriteCounts", "global");
-                const countsDoc = await getDoc(countsDocRef);
-                if (countsDoc.exists()) {
-                    setFavoriteCounts(countsDoc.data());
-                }
-            } catch (error) {
-                console.error("Error fetching favorite counts: ", error.code);
+    // 좋아요 수는 상품 목록에서만 필요하므로 그때 읽고 5분간 재사용
+    const loadFavoriteCounts = useCallback(async () => {
+        const saved = readCache(COUNTS_KEY, 5 * MINUTE);
+        if (saved) {
+            setFavoriteCounts(saved);
+            return;
+        }
+        try {
+            const countsDoc = await getDoc(doc(db, "favoriteCounts", "global"));
+            if (countsDoc.exists()) {
+                setFavoriteCounts(countsDoc.data());
+                writeCache(COUNTS_KEY, countsDoc.data());
             }
-        };
-        fetchFavoriteCounts();
+        } catch (error) {
+            console.error("좋아요 수를 불러오지 못했습니다:", error.code);
+        }
     }, []);
 
-    // 저장 상품 함수
-    const saveItem = async (item) => {
-        if (user && auth.currentUser) {
-            try {
-                const userRef = doc(db, "users", auth.currentUser.uid);
-                await updateDoc(userRef, {
-                    savedItems: arrayUnion(item),
-                });
-                setSavedItems((prevItems) => [...prevItems, item]);
-                return true;
-            } catch (error) {
-                console.error("Error saving item: ", error.code);
-            }
-        }
-        return false;
+    // 이메일 인증 여부 확인. 방금 인증했다면 로그인 정보를 새로 받아옴
+    const checkVerified = async (currentUser) => {
+        const { claims } = await currentUser.getIdTokenResult();
+        if (claims.email_verified) return true;
+        await currentUser.reload();
+        if (!currentUser.emailVerified) return false;
+        await currentUser.getIdToken(true);
+        return true;
     };
 
-    // 저장 상품 삭제 함수
-    const removeItem = async (itemId, category) => {
-        if (user) {
-            try {
-                const userRef = doc(db, "users", auth.currentUser.uid);
-                const userDoc = await getDoc(userRef);
-                const updatedItems = userDoc
-                    .data()
-                    .savedItems.filter(
-                        (item) =>
-                            !(
-                                item.id === itemId &&
-                                (!category || item.category === category)
-                            ),
-                    );
-                await updateDoc(userRef, {
-                    savedItems: updatedItems,
-                });
-                setSavedItems(updatedItems);
-                return true;
-            } catch (error) {
-                console.error("Error removing item: ", error.code);
-            }
-        }
-        return false;
-    };
+    // 좋아요 추가·취소
+    // 내 좋아요 기록, 찜 목록, 전체 숫자를 한 번에 바꾸며
+    // 하나라도 규칙에 어긋나면 DB가 전부 거부함 (firestore.rules)
+    const toggleFavorite = async (item) => {
+        const currentUser = auth.currentUser;
+        if (!currentUser) return { ok: false };
 
-    // 저장 상품 카운터 증가 함수
-    const incrementFavoriteCount = async (category, itemId) => {
         try {
-            const countsDocRef = doc(db, "favoriteCounts", "global");
-            let nextCount = 0;
+            if (!(await checkVerified(currentUser))) {
+                await sendEmailVerification(currentUser).catch(() => {});
+                return { ok: false, needsVerification: true };
+            }
 
-            await runTransaction(db, async (transaction) => {
-                const countsDoc = await transaction.get(countsDocRef);
-                const counts = countsDoc.exists() ? countsDoc.data() : {};
-                if (!counts[category]) {
-                    counts[category] = {};
+            const itemId = String(item.id);
+            const userRef = doc(db, "users", currentUser.uid);
+            const likeRef = doc(userRef, "likes", `${item.category}_${itemId}`);
+            const countsRef = doc(db, "favoriteCounts", "global");
+            const isSame = (saved) =>
+                saved.id === item.id && saved.category === item.category;
+
+            const result = await runTransaction(db, async (transaction) => {
+                const [userDoc, likeDoc, countsDoc] = await Promise.all([
+                    transaction.get(userRef),
+                    transaction.get(likeRef),
+                    transaction.get(countsRef),
+                ]);
+                const items = userDoc.data()?.savedItems || [];
+                const counts = countsDoc.data() || {};
+                const count = counts[item.category]?.[itemId] || 0;
+                const saved = !items.some(isSame);
+                const nextItems = saved
+                    ? [...items, item]
+                    : items.filter((value) => !isSame(value));
+
+                transaction.set(
+                    userRef,
+                    { savedItems: nextItems },
+                    { merge: true },
+                );
+
+                // 구조를 바꾸기 전의 찜에는 좋아요 기록이 없어 숫자를 유지
+                if (saved === likeDoc.exists()) {
+                    return { saved, nextItems, counts };
                 }
-                const currentCount = counts[category][itemId] || 0;
-                nextCount = currentCount + 1;
-                counts[category][itemId] = nextCount;
-                transaction.set(countsDocRef, counts);
+
+                const nextCount = saved ? count + 1 : count - 1;
+                if (saved) {
+                    transaction.set(likeRef, {
+                        category: item.category,
+                        itemId,
+                    });
+                } else {
+                    transaction.delete(likeRef);
+                }
+                transaction.update(
+                    countsRef,
+                    new FieldPath(item.category, itemId),
+                    nextCount,
+                    "last",
+                    { category: item.category, itemId },
+                );
+                return {
+                    saved,
+                    nextItems,
+                    counts: {
+                        ...counts,
+                        [item.category]: {
+                            ...counts[item.category],
+                            [itemId]: nextCount,
+                        },
+                    },
+                };
             });
 
-            setFavoriteCounts((prev) => ({
-                ...prev,
-                [category]: {
-                    ...(prev[category] || {}),
-                    [itemId]: nextCount,
-                },
-            }));
+            setSavedItems(result.nextItems);
+            setFavoriteCounts(result.counts);
+            writeCache(COUNTS_KEY, result.counts);
+            return { ok: true, saved: result.saved };
         } catch (error) {
-            console.error("Error incrementing favorite count: ", error.code);
-        }
-    };
-
-    // 저장 상품 카운터 감소 함수
-    const decrementFavoriteCount = async (category, itemId) => {
-        try {
-            const countsDocRef = doc(db, "favoriteCounts", "global");
-            let nextCount = 0;
-
-            await runTransaction(db, async (transaction) => {
-                const countsDoc = await transaction.get(countsDocRef);
-                const counts = countsDoc.exists() ? countsDoc.data() : {};
-                if (!counts[category]) {
-                    counts[category] = {};
-                }
-                const currentCount = counts[category][itemId] || 0;
-                nextCount = Math.max(0, currentCount - 1);
-                counts[category][itemId] = nextCount;
-                transaction.set(countsDocRef, counts);
-            });
-
-            setFavoriteCounts((prev) => ({
-                ...prev,
-                [category]: {
-                    ...(prev[category] || {}),
-                    [itemId]: nextCount,
-                },
-            }));
-        } catch (error) {
-            console.error("Error decrementing favorite count: ", error.code);
+            console.error("좋아요 처리 오류:", error.code);
+            return { ok: false };
         }
     };
 
@@ -327,11 +327,9 @@ export const UserProvider = ({ children }) => {
                 user,
                 setUser,
                 savedItems,
-                saveItem,
-                removeItem,
                 favoriteCounts,
-                incrementFavoriteCount,
-                decrementFavoriteCount,
+                loadFavoriteCounts,
+                toggleFavorite,
                 isLoading,
                 err,
                 setErr,

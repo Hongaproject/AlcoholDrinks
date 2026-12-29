@@ -4,6 +4,7 @@ import Sidebtn from "../Section/Sidebtn";
 import { device } from "../breakpoints";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
+import { DAY, readCache, writeCache } from "../utils/cache";
 
 const Container = styled.div`
     width: 100%;
@@ -202,6 +203,11 @@ export default function Company() {
 
     // Firestore에서 company 데이터 가져오기
     const companyImgApi = async () => {
+        const saved = readCache("companies-v1", DAY);
+        if (saved) {
+            setCompanyImg(saved);
+            return;
+        }
         try {
             const docRef = doc(db, "brandlistdata", "company");
             const docSnap = await getDoc(docRef);
@@ -214,6 +220,7 @@ export default function Company() {
                 const filtered = companies.filter((item) => item.name !== "");
 
                 setCompanyImg(filtered);
+                if (filtered.length > 0) writeCache("companies-v1", filtered);
             } else {
                 console.error("No such document!");
             }

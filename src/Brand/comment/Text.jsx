@@ -71,7 +71,14 @@ const SaveButton = styled(Button)`
     background-color: #1d9bf0;
 `;
 
-export default function Text({ username, text, userId, id, onChanged }) {
+export default function Text({
+    username,
+    text,
+    userId,
+    id,
+    onEdited,
+    onDeleted,
+}) {
     const [isEditMod, setIsEditMod] = useState(false);
     const [editText, setEditText] = useState(text);
 
@@ -83,7 +90,7 @@ export default function Text({ username, text, userId, id, onChanged }) {
         if (!ok || user?.uid !== userId) return;
         try {
             await deleteDoc(doc(db, "texts", id));
-            onChanged();
+            onDeleted(id);
         } catch (err) {
             console.error("상품평 처리 오류:", err.code);
             alert("처리하지 못했습니다. 다시 시도해주세요.");
@@ -111,7 +118,7 @@ export default function Text({ username, text, userId, id, onChanged }) {
             const docRef = doc(db, "texts", id);
             await updateDoc(docRef, { text: nextText });
             setIsEditMod(false);
-            onChanged();
+            onEdited(id, nextText);
         } catch (err) {
             console.error("상품평 처리 오류:", err.code);
             alert("처리하지 못했습니다. 다시 시도해주세요.");

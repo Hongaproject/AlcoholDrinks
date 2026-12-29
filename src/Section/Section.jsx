@@ -338,7 +338,7 @@ export default function Section() {
                             }}
                         >
                             <img
-                                src={bottleImage(item.url, 240)}
+                                src={bottleImage(item.url, 480)}
                                 alt=""
                                 onError={showFallbackImage}
                             />

@@ -390,7 +390,7 @@ export default function DrinksDetail() {
     const alcoholItem = drinks.find(
         (item) => item.category === category && String(item.id) === id,
     );
-    const [postedCount, setPostedCount] = useState(0);
+    const [newText, setNewText] = useState(null); // 방금 등록한 상품평
     const [text, setText] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
@@ -415,16 +415,17 @@ export default function DrinksDetail() {
 
         try {
             setIsLoading(true);
-            await addDoc(collection(db, "texts"), {
+            const data = {
                 text: text.trim(),
                 createdAT: Date.now(),
                 username: user.displayName || "Anonymous",
                 userId: user.uid,
                 productId: id,
                 category,
-            });
+            };
+            const created = await addDoc(collection(db, "texts"), data);
             setText(""); // 입력창 초기화
-            setPostedCount((prev) => prev + 1);
+            setNewText({ ...data, id: created.id });
         } catch (err) {
             console.error("상품평 저장 오류:", err.code);
             alert("상품평을 등록하지 못했습니다. 다시 시도해주세요.");
@@ -459,7 +460,7 @@ export default function DrinksDetail() {
 
                 <Product>
                     <ProductImg
-                        src={bottleImage(alcoholItem.url, 700)}
+                        src={bottleImage(alcoholItem.url, 1200)}
                         alt={`${alcoholItem.name} 이미지`}
                         onError={showFallbackImage}
                     />
@@ -509,7 +510,7 @@ export default function DrinksDetail() {
                     key={`${category}-${id}`}
                     category={category}
                     productId={id}
-                    postedCount={postedCount}
+                    newText={newText}
                 />
                 <Form onSubmit={onSubmit} aria-label="상품평 작성 폼">
                     <TextArea

@@ -6,9 +6,8 @@ import {
     query,
     where,
     startAfter,
-    getCountFromServer,
 } from "firebase/firestore";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db } from "../../firebase";
 import styled from "styled-components";
 import Text from "./Text";
@@ -56,72 +55,60 @@ const Message = styled.p`
 
 const PAGE_SIZE = 10;
 
-// postedCount: 상품평을 새로 등록할 때마다 1씩 커지는 값
-export default function Comments({ category, productId, postedCount }) {
+// newText: 방금 등록한 상품평. DB를 다시 읽지 않고 화면에 바로 추가
+export default function Comments({ category, productId, newText }) {
     const [texts, setTexts] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [version, setVersion] = useState(0); // 수정·삭제 후 다시 읽기
+    const [hasNext, setHasNext] = useState(false);
     const [failed, setFailed] = useState(false);
-    const handledPost = useRef(0);
-
-    // 원하는 페이지까지 순서대로 이동하며 상품평을 읽는 함수
-    const fetchPage = useCallback(
-        async (page) => {
-            const base = query(
-                collection(db, "texts"),
-                where("productId", "==", productId),
-                where("category", "==", category),
-                orderBy("createdAT", "asc"),
-            );
-            let snapshot = null;
-            for (let i = 1; i <= page; i += 1) {
-                const last = snapshot?.docs[snapshot.docs.length - 1];
-                if (i > 1 && !last) break;
-                snapshot = await getDocs(
-                    last
-                        ? query(base, startAfter(last), limit(PAGE_SIZE))
-                        : query(base, limit(PAGE_SIZE)),
-                );
-            }
-            return snapshot.docs.map((item) => ({
-                ...item.data(),
-                id: item.id,
-            }));
-        },
-        [category, productId],
-    );
+    const [loading, setLoading] = useState(true);
+    const pages = useRef({}); // 한 번 읽은 페이지는 다시 읽지 않음
 
     useEffect(() => {
         let ignore = false;
 
         const load = async () => {
+            const saved = pages.current[currentPage];
+            if (saved) {
+                setTexts(saved.texts);
+                setHasNext(saved.hasNext);
+                return;
+            }
+
+            setLoading(true);
             try {
-                const countSnapshot = await getCountFromServer(
+                const cursor = pages.current[currentPage - 1]?.last;
+                // 다음 페이지가 있는지 알기 위해 하나만 더 읽음
+                const snapshot = await getDocs(
                     query(
                         collection(db, "texts"),
                         where("productId", "==", productId),
                         where("category", "==", category),
+                        orderBy("createdAT", "asc"),
+                        ...(cursor ? [startAfter(cursor)] : []),
+                        limit(PAGE_SIZE + 1),
                     ),
                 );
-                const pages = Math.max(
-                    1,
-                    Math.ceil(countSnapshot.data().count / PAGE_SIZE),
-                );
-                // 새 글을 등록했으면 그 글이 있는 마지막 페이지로 이동
-                const isNewPost = handledPost.current !== postedCount;
-                const page = isNewPost ? pages : Math.min(currentPage, pages);
-                const nextTexts = await fetchPage(page);
                 if (ignore) return;
 
-                handledPost.current = postedCount;
-                setTotalPages(pages);
-                setCurrentPage(page);
-                setTexts(nextTexts);
+                const docs = snapshot.docs.slice(0, PAGE_SIZE);
+                const page = {
+                    texts: docs.map((item) => ({
+                        ...item.data(),
+                        id: item.id,
+                    })),
+                    hasNext: snapshot.docs.length > PAGE_SIZE,
+                    last: docs[docs.length - 1],
+                };
+                pages.current[currentPage] = page;
+                setTexts(page.texts);
+                setHasNext(page.hasNext);
                 setFailed(false);
             } catch (error) {
                 console.error("상품평을 불러오지 못했습니다:", error.code);
                 if (!ignore) setFailed(true);
+            } finally {
+                if (!ignore) setLoading(false);
             }
         };
 
@@ -129,51 +116,60 @@ export default function Comments({ category, productId, postedCount }) {
         return () => {
             ignore = true;
         };
-    }, [category, productId, currentPage, version, postedCount, fetchPage]);
+    }, [category, productId, currentPage]);
 
-    // 이전 페이지로 이동하는 함수
-    const handlePrevPage = () => {
-        if (currentPage > 1) {
-            setCurrentPage(currentPage - 1);
-        }
+    // 화면과 보관해 둔 페이지를 함께 변경
+    const updateTexts = (change) => {
+        setTexts((prev) => {
+            const next = change(prev);
+            const page = pages.current[currentPage];
+            if (page) page.texts = next;
+            return next;
+        });
     };
 
-    // 다음 페이지로 이동하는 함수
-    const handleNextPage = () => {
-        if (currentPage < totalPages) {
-            setCurrentPage(currentPage + 1);
-        }
-    };
+    const handleEdited = (id, text) =>
+        updateTexts((prev) =>
+            prev.map((item) => (item.id === id ? { ...item, text } : item)),
+        );
+
+    const handleDeleted = (id) =>
+        updateTexts((prev) => prev.filter((item) => item.id !== id));
+
+    useEffect(() => {
+        if (newText) updateTexts((prev) => [...prev, newText]);
+        // 새 글이 등록됐을 때만 실행
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [newText]);
 
     return (
         <Container>
             {failed && (
                 <Message role="alert">상품평을 불러오지 못했습니다.</Message>
             )}
-            {!failed && texts.length === 0 && (
+            {!failed && !loading && texts.length === 0 && (
                 <Message>아직 상품평이 없습니다.</Message>
             )}
             {texts.map((text) => (
                 <Text
                     key={text.id}
                     {...text}
-                    onChanged={() => setVersion((prev) => prev + 1)}
+                    onEdited={handleEdited}
+                    onDeleted={handleDeleted}
                 />
             ))}
             <PaginationControls role="navigation" aria-label="페이지네이션">
                 <PaginationButton
-                    onClick={handlePrevPage}
-                    disabled={currentPage === 1}
+                    onClick={() => setCurrentPage((prev) => prev - 1)}
+                    disabled={currentPage === 1 || loading}
                     aria-label="이전 페이지 이동"
                 >
                     이전
                 </PaginationButton>
-                <PageNumber aria-live="polite">
-                    {currentPage} / {totalPages}
-                </PageNumber>
+                <PageNumber aria-live="polite">{currentPage}페이지</PageNumber>
                 <PaginationButton
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages || totalPages === 0}
+                    onClick={() => setCurrentPage((prev) => prev + 1)}
+                    disabled={!hasNext || loading}
                     aria-label="다음 페이지 이동"
                 >
                     다음

@@ -244,7 +244,8 @@ export default function Company() {
     };
 
     const imgError = (e) => {
-        e.target.src = `/imgnone.png`;
+        e.target.onerror = null;
+        e.target.src = "/img/imgnone.png";
     };
 
     return (
@@ -256,8 +257,15 @@ export default function Company() {
                 {currentCompanies.map((item) => (
                     <Companys
                         key={item.id}
-                        onClick={() => window.open(item.homepage)}
-                        role="link"
+                        as="a"
+                        href={
+                            /^https?:\/\//.test(item.homepage)
+                                ? item.homepage
+                                : undefined
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "inherit", textDecoration: "none" }}
                         aria-label={`주류 회사 페이지: ${item.name}`}
                     >
                         <CompanyImg

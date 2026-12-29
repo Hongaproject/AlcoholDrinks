@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { githubProvider, googleProvider } from "../firebase";
+import { googleProvider } from "../firebase";
 import styled from "styled-components";
 import { useUserContext } from "./Context/UserContext";
 
 const Container = styled.div`
-    height: 100vh;
-    width: 100vw;
+    min-height: 100vh;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -14,7 +16,8 @@ const Container = styled.div`
 `;
 
 const LoginModal = styled.div`
-    width: 450px;
+    width: 100%;
+    max-width: 450px;
     padding: 50px 0;
     display: flex;
     flex-direction: column;
@@ -71,7 +74,9 @@ const Switcher = styled.span`
     }
 `;
 
-const Button = styled.span`
+const Button = styled.button`
+    font-family: inherit;
+    font-size: 16px;
     margin-top: 10px;
     background-color: white;
     font-weight: 500;
@@ -92,8 +97,16 @@ const Button = styled.span`
         opacity: 0.8;
     }
 `;
-const Logo = styled.img`
-    height: 25px;
+
+const ResetButton = styled.button`
+    margin-top: 10px;
+    padding: 10px;
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
 `;
 
 const SignupLink = styled.span`
@@ -109,7 +122,8 @@ export default function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const navigate = useNavigate();
-    const { submitOauth, submitLogin, err, isLoading } = useUserContext(); // Context에서 로그인 및 OAuth 함수 가져오기
+    const { submitOauth, submitLogin, resetPassword, err, setErr, isLoading } =
+        useUserContext(); // Context에서 로그인 및 OAuth 함수 가져오기
 
     const onChange = (e) => {
         const { name, value } = e.target;
@@ -126,6 +140,17 @@ export default function Login() {
         const user = await submitLogin(email, password);
         if (user) {
             navigate("/");
+        }
+    };
+
+    // 입력한 이메일로 비밀번호 재설정 메일 보내기
+    const onReset = async () => {
+        if (!email) {
+            setErr("비밀번호를 재설정할 이메일을 먼저 입력해주세요.");
+            return;
+        }
+        if (await resetPassword(email)) {
+            alert("가입된 이메일이라면 재설정 메일이 도착합니다.");
         }
     };
 
@@ -149,15 +174,17 @@ export default function Login() {
                         value={email}
                         onChange={onChange}
                         required
+                        autoComplete="email"
                         aria-label="이메일 입력"
                     />
                     <Input
                         type="password"
-                        placeholder="비밀번호 6자 이상 입력해주세요."
+                        placeholder="비밀번호를 입력해주세요."
                         name="password"
                         value={password}
                         onChange={onChange}
                         required
+                        autoComplete="current-password"
                         aria-label="비밀번호 입력"
                     />
                     <Input
@@ -171,6 +198,9 @@ export default function Login() {
                         {err}
                     </Error>
                 ) : null}
+                <ResetButton type="button" onClick={onReset}>
+                    비밀번호를 잊으셨나요?
+                </ResetButton>
                 <Switcher>
                     계정이 없으신가요?{" "}
                     <Link
@@ -184,10 +214,10 @@ export default function Login() {
                 </Switcher>
                 <Button
                     onClick={() => onClick(googleProvider)}
-                    role="button"
+                    type="button"
                     aria-label="구글 계정으로 로그인"
                 >
-                    <Logo /> 구글 로그인
+                    구글 로그인
                 </Button>
             </LoginModal>
         </Container>

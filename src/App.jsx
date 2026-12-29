@@ -45,6 +45,10 @@ function App() {
                     element: <MakgeolliStory />,
                 },
                 {
+                    path: "/brand/all",
+                    element: <BrandList category="all" />,
+                },
+                {
                     path: "/brand/soju",
                     element: <BrandList category="soju" />,
                 },

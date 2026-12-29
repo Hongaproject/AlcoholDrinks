@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
 import { auth, db } from "../../firebase";
-import { addDoc, collection, doc, getDoc } from "firebase/firestore";
+import { addDoc, collection } from "firebase/firestore";
 import Comments from "../comment/Comments";
 import { device } from "../../breakpoints";
+import useDrinks from "../../hooks/useDrinks";
+import { bottleImage, showFallbackImage } from "../../utils/cloudinary";
 
 const Container = styled.div`
     width: 100%;
@@ -348,18 +350,7 @@ const TextArea = styled.textarea`
     border: 1px solid #000;
     resize: none;
     height: 100px; /* 높이 고정 */
-    font-family:
-        system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        Roboto,
-        Oxygen,
-        Ubuntu,
-        Cantarell,
-        "Open Sans",
-        "Helvetica Neue",
-        sans-serif;
+    font-family: inherit;
     &::placeholder {
         font-size: 16px;
     }
@@ -383,47 +374,26 @@ const SubmitBtn = styled.input`
     }
 `;
 
+const NotFound = styled.div`
+    min-height: 480px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    font-size: 20px;
+`;
+
 export default function DrinksDetail() {
     const { category, id } = useParams(); // URL 매개변수에서 category, id 가져오기
-    const [alcoholItem, setAlcoholItem] = useState(null); // 선택한 제품 데이터
+    const { drinks, loading, error } = useDrinks();
+    const alcoholItem = drinks.find(
+        (item) => item.category === category && String(item.id) === id,
+    );
+    const [postedCount, setPostedCount] = useState(0);
     const [text, setText] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
-
-    // ✅ Firestore에서 단일 아이템 불러오기
-    const fetchAlcoholItem = async () => {
-        try {
-            // ✅ 문서 참조
-            const docRef = doc(db, "brandlistdata", `brand${category}`);
-            const docSnap = await getDoc(docRef);
-
-            if (docSnap.exists()) {
-                // ✅ 해당 카테고리 배열에서 해당 ID 아이템 찾기
-                const items = docSnap.data().data[category];
-                const foundItem = items.find(
-                    (item) => item.id === parseInt(id, 10),
-                );
-
-                if (foundItem) {
-                    setAlcoholItem(foundItem);
-                } else {
-                    console.error(
-                        `❌ ${id}에 해당하는 제품을 찾을 수 없습니다.`,
-                    );
-                }
-            } else {
-                console.error(
-                    `❌ Firestore에서 ${category} 문서를 찾을 수 없습니다.`,
-                );
-            }
-        } catch (error) {
-            console.error("데이터를 가져오는 중 오류 발생:", error);
-        }
-    };
-
-    useEffect(() => {
-        fetchAlcoholItem();
-    }, [category, id]);
 
     // ✅ 상품평 텍스트 변경
     const onTextChange = (e) => {
@@ -446,7 +416,7 @@ export default function DrinksDetail() {
         try {
             setIsLoading(true);
             await addDoc(collection(db, "texts"), {
-                text,
+                text: text.trim(),
                 createdAT: Date.now(),
                 username: user.displayName || "Anonymous",
                 userId: user.uid,
@@ -454,93 +424,97 @@ export default function DrinksDetail() {
                 category,
             });
             setText(""); // 입력창 초기화
+            setPostedCount((prev) => prev + 1);
         } catch (err) {
-            console.error("상품평 저장 오류:", err);
+            console.error("상품평 저장 오류:", err.code);
+            alert("상품평을 등록하지 못했습니다. 다시 시도해주세요.");
         } finally {
             setIsLoading(false);
         }
     };
 
-    // 이미지 에러 처리
-    const imgError = (e) => {
-        e.target.src = "/imgnone.png";
-    };
+    if (!alcoholItem) {
+        return (
+            <NotFound role="status">
+                {loading ? (
+                    <p>불러오는 중입니다.</p>
+                ) : (
+                    <>
+                        <p>
+                            {error
+                                ? "상품을 불러오지 못했습니다."
+                                : "찾으시는 상품이 없습니다."}
+                        </p>
+                        <Link to="/brand/all">전체 술 보기</Link>
+                    </>
+                )}
+            </NotFound>
+        );
+    }
 
     return (
         <Container>
             <Outline role="region" aria-labelledby="세부페이지">
                 <IntroduceTitle id="세부페이지">세부페이지</IntroduceTitle>
 
-                {alcoholItem ? (
-                    <Product>
-                        <ProductImg
-                            src={alcoholItem.url}
-                            alt={`${alcoholItem.name} 이미지`}
-                            onError={imgError}
-                        />
-                        <ProductDiv>
-                            <ProductImgTitle>
-                                {alcoholItem.name}
-                            </ProductImgTitle>
-                            <ProductImgCompany>
-                                {alcoholItem.company}
-                            </ProductImgCompany>
+                <Product>
+                    <ProductImg
+                        src={bottleImage(alcoholItem.url, 700)}
+                        alt={`${alcoholItem.name} 이미지`}
+                        onError={showFallbackImage}
+                    />
+                    <ProductDiv>
+                        <ProductImgTitle>{alcoholItem.name}</ProductImgTitle>
+                        <ProductImgCompany>
+                            {alcoholItem.company}
+                        </ProductImgCompany>
 
-                            <ProductContent>
-                                <ProductCTS>
-                                    <ProductCTitle>국가/지역</ProductCTitle>
-                                    <ProductCSpan>
-                                        {alcoholItem.country}
-                                    </ProductCSpan>
-                                </ProductCTS>
-                                <ProductCTS>
-                                    <ProductCTitle>스타일</ProductCTitle>
-                                    <ProductCSpan>
-                                        {alcoholItem.style}
-                                    </ProductCSpan>
-                                </ProductCTS>
-                                <ProductCTS>
-                                    <ProductCTitle>도수</ProductCTitle>
-                                    <ProductCSpan>
-                                        {alcoholItem.alcohol}
-                                    </ProductCSpan>
-                                </ProductCTS>
-                                <ProductCTS>
-                                    <ProductCTitle>용량</ProductCTitle>
-                                    <ProductCSpan>
-                                        {alcoholItem.netw}
-                                    </ProductCSpan>
-                                </ProductCTS>
-                            </ProductContent>
-                        </ProductDiv>
-                    </Product>
-                ) : (
-                    <p role="status" aria-live="polite">
-                        로딩 중...
-                    </p>
-                )}
+                        <ProductContent>
+                            <ProductCTS>
+                                <ProductCTitle>국가/지역</ProductCTitle>
+                                <ProductCSpan>
+                                    {alcoholItem.country}
+                                </ProductCSpan>
+                            </ProductCTS>
+                            <ProductCTS>
+                                <ProductCTitle>스타일</ProductCTitle>
+                                <ProductCSpan>{alcoholItem.style}</ProductCSpan>
+                            </ProductCTS>
+                            <ProductCTS>
+                                <ProductCTitle>도수</ProductCTitle>
+                                <ProductCSpan>
+                                    {alcoholItem.alcohol}
+                                </ProductCSpan>
+                            </ProductCTS>
+                            <ProductCTS>
+                                <ProductCTitle>용량</ProductCTitle>
+                                <ProductCSpan>{alcoholItem.netw}</ProductCSpan>
+                            </ProductCTS>
+                        </ProductContent>
+                    </ProductDiv>
+                </Product>
             </Outline>
 
             <Section role="region" aria-labelledby="상품 설명">
                 <SectionSub id="상품 설명">상품 설명</SectionSub>
-                {alcoholItem ? (
-                    <SectionIntroduce>
-                        <SectionSpan>{alcoholItem.discription}</SectionSpan>
-                    </SectionIntroduce>
-                ) : (
-                    <p role="status" aria-live="polite">
-                        로딩 중...
-                    </p>
-                )}
+                <SectionIntroduce>
+                    <SectionSpan>{alcoholItem.discription}</SectionSpan>
+                </SectionIntroduce>
             </Section>
 
             <Section role="region" aria-labelledby="상품평">
                 <SectionSub id="상품평">상품평</SectionSub>
                 {/* ✅ 기존 코멘트 컴포넌트 */}
-                {alcoholItem && <Comments category={category} productId={id} />}
+                <Comments
+                    key={`${category}-${id}`}
+                    category={category}
+                    productId={id}
+                    postedCount={postedCount}
+                />
                 <Form onSubmit={onSubmit} aria-label="상품평 작성 폼">
                     <TextArea
                         placeholder="100자 내외로 글을 작성해 주세요."
+                        maxLength={100}
                         value={text}
                         onChange={onTextChange}
                         required

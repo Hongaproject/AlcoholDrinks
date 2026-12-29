@@ -1,298 +1,348 @@
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import Sidebtn from "../Section/Sidebtn";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { useUserContext } from "../auth/Context/UserContext";
-import { FaRegHeart } from "react-icons/fa";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "../firebase";
-import { device } from "../breakpoints";
+import useDrinks, { CATEGORY_LABEL } from "../hooks/useDrinks";
+import { color } from "../styles/theme";
+import { bottleImage, showFallbackImage } from "../utils/cloudinary";
 
-const Container = styled.div`
-    width: 100%;
-    height: 100%;
-    box-sizing: border-box;
-`;
+const PAGE_SIZE = 12; // 한 번에 보여줄 제품 수
 
-const Notification = styled.span`
-    width: 100%;
-    font-size: 20px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    box-sizing: border-box;
-    @media ${device.desktop} {
-        font-size: 1.5rem;
-        padding: 0 20px;
-    }
-    @media ${device.laptop} {
-        font-size: 1.3rem;
-        padding: 0 20px;
-    }
-    @media ${device.tablet} {
-        font-size: 1.1rem;
-        padding: 0 20px;
-    }
-    @media ${device.mobile} {
-        font-size: 0.9rem;
-        padding: 0 20px;
-    }
-`;
+const BANDS = [
+    { id: "all", label: "전체 도수", min: 0, max: Infinity },
+    { id: "low", label: "10% 미만", min: 0, max: 10 },
+    { id: "mid", label: "10~20%", min: 10, max: 20 },
+    { id: "high", label: "20% 이상", min: 20, max: Infinity },
+];
 
-const TitleMain = styled.div`
-    width: 100%;
-    margin: 0 auto;
-    margin-top: 100px;
-    margin-bottom: 100px;
-    height: auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
+// "17, 25, 41%" 처럼 도수가 여러 개인 상품이 있어 숫자를 모두 꺼냄
+const parseAlcohol = (alcohol) =>
+    (String(alcohol ?? "").match(/\d+(\.\d+)?/g) || []).map(Number);
 
-    @media ${device.desktop} {
-        margin-top: 95px;
-        margin-bottom: 95px;
-    }
-    @media ${device.laptop} {
-        margin-top: 80px;
-        margin-bottom: 80px;
-    }
-    @media ${device.tablet} {
-        margin-top: 65px;
-        margin-bottom: 65px;
-    }
-    @media ${device.mobile} {
-        margin-top: 50px;
-        margin-bottom: 50px;
-    }
-`;
+const Top = styled.section`
+    color: ${color.white};
+    background: ${color.navy};
 
-const TitleNav = styled.nav`
-    width: 800px;
-    height: auto;
-    border-bottom: 2px solid #000;
-    margin-top: 120px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 80px;
-
-    @media ${device.laptop} {
-        max-width: 780px;
-        gap: 75px;
-    }
-    @media ${device.tablet} {
-        max-width: 700px;
-        gap: 45px;
-    }
-    @media ${device.mobile} {
-        max-width: 380px;
-        gap: 25px;
-    }
-`;
-const TitleNavLBase = styled.div`
-    font-size: 22px;
-    padding-bottom: 20px;
-    white-space: nowrap;
-    text-align: center;
-
-    @media ${device.laptop} {
-        font-size: 1.75rem;
-    }
-    @media ${device.tablet} {
-        font-size: 1.5rem;
-    }
-    @media ${device.mobile} {
-        font-size: 1.1rem;
-    }
-`;
-
-// 각 카테고리 링크에 Base 스타일을 적용하고 색상만 변경
-const TitleNavL = styled(TitleNavLBase)`
-    color: ${({ active }) => (active ? "#008810" : "#000")};
-`;
-const TitleNavL2 = styled(TitleNavLBase)`
-    color: ${(props) => (props.active ? "#C98B20" : "#000")};
-`;
-const TitleNavL3 = styled(TitleNavLBase)`
-    color: ${({ active }) => (active ? "#0066D3" : "#000")};
-`;
-const TitleNavL4 = styled(TitleNavLBase)`
-    color: ${({ active }) => (active ? "#ccc" : "#000")};
-`;
-const TitleNavL5 = styled(TitleNavLBase)`
-    color: ${({ active }) => (active ? "#e05555" : "#000")};
-`;
-
-const Outline = styled.div`
-    width: calc(100% - 440px);
-    height: 100%;
-    margin: 0 auto;
-    margin-bottom: 180px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    box-sizing: border-box;
-    justify-content: flex-start;
-    align-items: flex-start;
-
-    @media ${device.laptop} {
-        width: 100%;
-        justify-content: center;
-    }
-    @media ${device.tablet} {
-        width: 100%;
-        justify-content: center;
-    }
-    @media ${device.mobile} {
-        width: 100%;
-        justify-content: center;
-    }
-`;
-
-const Product = styled.div`
-    width: 23%;
-    margin-top: 80px;
-    border: 1px solid #ebeaec;
-    box-shadow: 0px 2px 4px rgb(0, 0, 0, 0.3);
-    border-radius: 20px;
-
-    @media ${device.laptop} {
-        justify-content: center;
-        padding: 0 20px;
-    }
-    @media ${device.tablet} {
-        width: 200px;
-        margin-top: 50px;
-    }
-    @media ${device.mobile} {
-        width: 180px;
-        margin-top: 30px;
-    }
-`;
-
-const ProductImg = styled.img`
-    display: block;
-    margin: auto;
-    width: 210px;
-    height: 254px;
-    object-fit: contain;
-    cursor: pointer;
-
-    @media ${device.tablet} {
-        max-width: 180px;
-    }
-    @media ${device.mobile} {
-        max-width: 150px;
-    }
-`;
-
-const ProductImgName = styled.h1`
-    font-size: 32px;
-    color: #000;
-    text-align: center;
-    margin-top: 30px;
-
-    @media ${device.laptop} {
-        font-size: 1.8rem;
-        margin-top: 20px;
-    }
-    @media ${device.tablet} {
-        font-size: 1.5rem;
-        margin-top: 20px;
-    }
-    @media ${device.mobile} {
-        font-size: 1.2rem;
-        margin-top: 15px;
-    }
-`;
-
-const ProductImgCompany = styled.span`
-    font-size: 20px;
-    color: #909090;
-    padding: 20px 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    media ${device.laptop} {
-        font-size: 1.2rem;
-        padding: 15px 0 10px;
-    }
-    media ${device.tablet} {
-        font-size: 1rem;
-        padding: 15px 0 10px;
-    }
-    @media ${device.mobile} {
-        font-size: 0.9rem;
-        padding: 10px 0 5px;
-    }
-`;
-
-const Loader = styled.div`
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    height: 100px;
-    margin: 20px 0;
-`;
-
-const SavedMessage = styled.div`
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #000;
-    color: #fff;
-    padding: 10px 20px;
-    border-radius: 5px;
-    z-index: 1000;
-`;
-
-const Favorite = styled.button`
-    border: 0;
-    background: none;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    padding: 0;
-    cursor: pointer;
-
-    svg {
-        cursor: pointer;
-        font-size: 30px;
-        color: ${({ active }) => (active ? "red" : "black")};
-        transition: color 0.3s ease;
-        margin-right: 7px;
-        margin-left: 10px;
+    & > div {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 36px 24px 52px;
         display: flex;
-        align-items: center;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 28px 64px;
     }
-    @media ${device.mobile} {
-        height: 40px;
-        svg {
-            font-size: 24px;
+
+    @media (max-width: 768px) {
+        & > div {
+            padding: 20px 24px 32px;
         }
     }
 `;
 
-const FavoriteNumber = styled.span`
-    font-size: 22px;
-    height: 24px;
-    color: #909090;
-    font-weight: bold;
+const Title = styled.h1`
+    flex: 1 1 400px;
+    font-size: clamp(32px, 4vw, 44px);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    word-break: keep-all;
 
-    @media ${device.mobile} {
-        font-size: 18px;
-        height: 20px;
+    @media (max-width: 768px) {
+        flex-basis: 100%;
     }
 `;
 
-// Main Component
+const Search = styled.div`
+    flex: 1 1 280px;
+
+    label {
+        display: block;
+        margin-bottom: 10px;
+        color: #d5d9ec;
+        font-size: 15px;
+    }
+    input {
+        width: 100%;
+        height: 60px;
+        box-sizing: border-box;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 8px;
+        color: ${color.ink};
+        background: ${color.white};
+        font: inherit;
+        font-size: 18px;
+    }
+`;
+
+const Body = styled.main`
+    max-width: 1280px;
+    min-height: 600px;
+    margin: 0 auto;
+    padding: 36px 24px 88px;
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+
+    @media (max-width: 860px) {
+        padding-top: 24px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+    }
+`;
+
+const Filters = styled.aside`
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+
+    h2 {
+        margin-bottom: 12px;
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    @media (max-width: 860px) {
+        gap: 20px;
+    }
+`;
+
+const Options = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    @media (max-width: 860px) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+`;
+
+const option = `
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 0;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 16px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+
+    span {
+        font-size: 14px;
+    }
+`;
+
+const optionColor = ({ $active }) => `
+    color: ${$active ? color.white : color.ink};
+    background: ${$active ? color.navy : "transparent"};
+
+    &:hover {
+        background: ${$active ? color.navy : "#e6e9f2"};
+    }
+
+    @media (max-width: 860px) {
+        background: ${$active ? color.navy : color.white};
+    }
+`;
+
+const KindLink = styled(Link)`
+    ${option}
+    ${optionColor}
+`;
+
+const BandButton = styled.button`
+    ${option}
+    ${optionColor}
+`;
+
+const Notice = styled.p`
+    color: ${color.sub};
+    font-size: 14px;
+    line-height: 1.6;
+    word-break: keep-all;
+`;
+
+const ListHead = styled.div`
+    min-height: 44px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    p {
+        font-size: 18px;
+        font-weight: 600;
+    }
+`;
+
+const OutlineButton = styled.button`
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid ${color.border};
+    border-radius: 8px;
+    color: ${color.ink};
+    background: ${color.white};
+    font-family: inherit;
+    font-size: 15px;
+    cursor: pointer;
+`;
+
+const Grid = styled.ul`
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 16px;
+
+    @media (max-width: 520px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+`;
+
+const Card = styled.li`
+    position: relative;
+    display: flex;
+    border-radius: 8px;
+    background: ${color.white};
+`;
+
+const CardLink = styled(Link)`
+    flex: 1;
+    min-width: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 8px;
+    color: ${color.ink};
+    text-decoration: none;
+    word-break: keep-all;
+
+    img {
+        width: 100%;
+        height: 210px;
+        margin-top: 24px;
+        object-fit: contain;
+    }
+    h2 {
+        margin-top: 20px;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+    &:hover h2 {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    @media (max-width: 520px) {
+        padding: 14px;
+        img {
+            height: 150px;
+        }
+        h2 {
+            font-size: 16px;
+        }
+    }
+`;
+
+const Maker = styled.p`
+    margin: 4px 0 14px;
+    color: ${color.sub};
+    font-size: 14px;
+    line-height: 1.4;
+`;
+
+const Spec = styled.div`
+    margin-top: auto;
+    padding-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    border-top: 1px solid ${color.line};
+    color: ${color.sub};
+    font-size: 14px;
+    line-height: 1.4;
+
+    strong {
+        color: ${color.navy};
+        font-size: 20px;
+        font-weight: 700;
+    }
+`;
+
+const Favorite = styled.button`
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 8px;
+    color: ${({ $active }) => ($active ? color.danger : color.sub)};
+    background: none;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+
+    svg {
+        font-size: 18px;
+    }
+    &:disabled {
+        cursor: progress;
+    }
+`;
+
+const Status = styled.div`
+    padding: 56px 24px;
+    border-radius: 8px;
+    background: ${color.white};
+    text-align: center;
+    line-height: 1.5;
+
+    p {
+        margin-bottom: 16px;
+        font-size: 18px;
+    }
+`;
+
+const Skeleton = styled.li`
+    height: 346px;
+    border-radius: 8px;
+    background: #eaedf4;
+`;
+
+const Toast = styled.div`
+    position: fixed;
+    left: 50%;
+    bottom: 32px;
+    z-index: 1000;
+    padding: 14px 22px;
+    transform: translateX(-50%);
+    border-radius: 8px;
+    color: ${color.white};
+    background: ${color.ink};
+    white-space: nowrap;
+`;
+
 export default function BrandList({ category }) {
     const {
         user,
@@ -302,251 +352,275 @@ export default function BrandList({ category }) {
         favoriteCounts,
         incrementFavoriteCount,
         decrementFavoriteCount,
-    } = useUserContext(); // Context함수에서 기능 가져오기
+    } = useUserContext();
+    const { drinks, loading, error, retry } = useDrinks();
+    const navigate = useNavigate();
 
-    const [products, setProducts] = useState([]); // 제품 목록을 저장할 상태 변수
-    const [page, setPage] = useState(0); // 현재 페이지 번호 상태 변수
-    const [loading, setLoading] = useState(false); //
-    const loader = useRef(null); // IntersectionObserver를 위한 참조 변수
-    const location = useLocation(); // 현재 위치
-    const [favorite, setFavorite] = useState({}); // 즐겨찾기 상태 변수
-    const [savedMessage, setSavedMessage] = useState(""); // 저장/삭제 메시지 변수
-    const [activeTitle, setActiveTitle] = useState(""); // 활성화된 제목 상태 변수
-    const navigate = useNavigate(""); // 페이지 이동
+    const [query, setQuery] = useState("");
+    const [bandId, setBandId] = useState("all");
+    const [sorted, setSorted] = useState(false);
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const [pendingKey, setPendingKey] = useState(""); // 저장 처리 중인 상품
+    const [toast, setToast] = useState("");
+    const loader = useRef(null);
 
-    // ✅ Firestore에서 데이터 불러오기
-    const fetchProducts = async (page = 1) => {
-        if (page <= 0) return;
-        setLoading(true);
-        try {
-            // ✅ 문서 이름은 brand + category
-            const docRef = doc(db, "brandlistdata", `brand${category}`);
-            const docSnap = await getDoc(docRef);
+    // 신제품은 다른 카테고리와 겹치므로 전체에서는 제외
+    const counts = useMemo(() => {
+        const result = { all: 0 };
+        drinks.forEach((item) => {
+            result[item.category] = (result[item.category] || 0) + 1;
+            if (item.category !== "new") result.all += 1;
+        });
+        return result;
+    }, [drinks]);
 
-            if (docSnap.exists()) {
-                // ✅ 내부 구조: data[category] 배열
-                const data = docSnap.data().data[category];
+    const filtered = useMemo(() => {
+        const band = BANDS.find(({ id }) => id === bandId);
+        const keyword = query.trim().toLowerCase();
 
-                // 페이지네이션: 8개씩 잘라서 추가
-                const newProducts = data
-                    .slice((page - 1) * 8, page * 8)
-                    .map((item) => ({
-                        ...item,
-                        category,
-                    }));
-
-                setProducts((prev) => [...prev, ...newProducts]);
-            } else {
-                console.error(
-                    `❌ Firestore에서 '${category}' 문서를 찾을 수 없습니다.`,
+        const result = drinks.filter((item) => {
+            const inCategory =
+                category === "all"
+                    ? item.category !== "new"
+                    : item.category === category;
+            const inBand =
+                bandId === "all" ||
+                parseAlcohol(item.alcohol).some(
+                    (value) => value >= band.min && value < band.max,
                 );
-            }
-        } catch (error) {
-            console.error(`${category} 데이터를 가져오는 중 오류 발생:`, error);
-        }
-        setLoading(false);
-    };
+            const inQuery = `${item.name} ${item.company}`
+                .toLowerCase()
+                .includes(keyword);
+            return inCategory && inBand && inQuery;
+        });
 
-    // ✅ 카테고리 변경 시 데이터 초기화 및 즐겨찾기 설정
+        if (!sorted) return result;
+        const lowest = (item) =>
+            Math.min(...parseAlcohol(item.alcohol), Infinity);
+        return result.sort((a, b) => lowest(a) - lowest(b));
+    }, [drinks, category, bandId, query, sorted]);
+
+    const products = filtered.slice(0, visibleCount);
+    const hasMore = visibleCount < filtered.length;
+
+    // 조건이 바뀌면 처음부터 다시 보여줌
     useEffect(() => {
-        setProducts([]);
-        setPage(0);
+        setVisibleCount(PAGE_SIZE);
+    }, [category, bandId, query, sorted]);
 
-        if (savedItems) {
-            const categoryFavorites = savedItems
-                .filter((item) => item.category === category)
-                .map((item) => item.id);
-
-            setFavorite((prev) => ({
-                ...prev,
-                [category]: categoryFavorites,
-            }));
-        }
-    }, [category, location.pathname, savedItems]);
-
-    // ✅ 페이지 변경 시 데이터 로드
+    // 목록 끝이 가까워지면 제품을 추가로 보여줌
     useEffect(() => {
-        if (page > 0) fetchProducts(page);
-    }, [page]);
+        const target = loader.current;
+        if (!target || !hasMore) return;
 
-    // ✅ 현재 경로에 따라 활성화된 카테고리 설정
-    useEffect(() => {
-        switch (location.pathname) {
-            case `/brand/${category}`:
-                setActiveTitle(category);
-                break;
-            default:
-                setActiveTitle("");
-        }
-    }, [location.pathname, category]);
-
-    // ✅ 제목 클릭 시 활성화 설정
-    const handleClick = (title) => {
-        setActiveTitle(title);
-    };
-
-    // ✅ 무한 스크롤 IntersectionObserver 설정
-    useEffect(() => {
         const observer = new IntersectionObserver(
             (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        setPage((prevPage) => prevPage + 1);
-                    }
-                });
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    setVisibleCount((prev) => prev + PAGE_SIZE);
+                }
             },
-            { threshold: 1.0 },
+            { rootMargin: "300px" },
+        );
+        observer.observe(target);
+        return () => observer.disconnect();
+    }, [hasMore, visibleCount]);
+
+    useEffect(() => {
+        if (!toast) return;
+        const timer = setTimeout(() => setToast(""), 2000);
+        return () => clearTimeout(timer);
+    }, [toast]);
+
+    const isSaved = (item) =>
+        savedItems.some(
+            (saved) => saved.id === item.id && saved.category === item.category,
         );
 
-        if (loader.current) observer.observe(loader.current);
+    const resetFilters = () => {
+        setQuery("");
+        setBandId("all");
+    };
 
-        return () => {
-            if (loader.current) observer.unobserve(loader.current);
-        };
-    }, []);
-
-    // ✅ 즐겨찾기 토글 함수
-    const handleHeart = async (itemId) => {
+    const handleHeart = async (item) => {
         if (!user) {
             alert("로그인 후 이용하실 수 있습니다.");
             navigate("/login");
             return;
         }
+        if (pendingKey) return; // 연속 클릭으로 숫자가 어긋나는 것 방지
 
-        const isFavorite = favorite[category]?.includes(itemId);
+        const saved = isSaved(item);
+        setPendingKey(`${item.category}-${item.id}`);
+        const done = saved
+            ? await removeItem(item.id, item.category)
+            : await saveItem(item);
 
-        if (isFavorite) {
-            // 즐겨찾기 제거
-            setFavorite((prev) => ({
-                ...prev,
-                [category]: prev[category].filter((id) => id !== itemId),
-            }));
-
-            const item = products.find((product) => product.id === itemId);
-            if (item) {
-                await removeItem(itemId);
-                await decrementFavoriteCount(category, itemId);
-                setSavedMessage("상품이 삭제되었습니다.");
-                setTimeout(() => setSavedMessage(""), 2000);
-            }
-        } else {
-            // 즐겨찾기 추가
-            setFavorite((prev) => ({
-                ...prev,
-                [category]: [...(prev[category] || []), itemId],
-            }));
-
-            const item = products.find((product) => product.id === itemId);
-            if (item) {
-                await saveItem(item);
-                await incrementFavoriteCount(category, itemId);
-                setSavedMessage("상품이 저장되었습니다.");
-                setTimeout(() => setSavedMessage(""), 2000);
-            }
+        if (done) {
+            await (saved
+                ? decrementFavoriteCount(item.category, item.id)
+                : incrementFavoriteCount(item.category, item.id));
         }
-    };
-
-    const imgError = (e) => {
-        e.target.src = "/imgnone.png";
+        setPendingKey("");
+        if (!done) setToast("처리하지 못했습니다. 다시 시도해주세요.");
+        else
+            setToast(
+                saved ? "상품이 삭제되었습니다." : "상품이 저장되었습니다.",
+            );
     };
 
     return (
-        <Container>
-            <TitleMain>
-                <TitleNav>
-                    <Link to="/brand/soju" style={{ textDecoration: "none" }}>
-                        <TitleNavL active={activeTitle === "soju"}>
-                            소주
-                        </TitleNavL>
-                    </Link>
-                    <Link to="/brand/beer" style={{ textDecoration: "none" }}>
-                        <TitleNavL2 active={activeTitle === "beer"}>
-                            맥주
-                        </TitleNavL2>
-                    </Link>
-                    <Link
-                        to="/brand/makgeolli"
-                        style={{ textDecoration: "none" }}
-                    >
-                        <TitleNavL3 active={activeTitle === "makgeolli"}>
-                            막걸리
-                        </TitleNavL3>
-                    </Link>
-                    <Link to="/brand/liquor" style={{ textDecoration: "none" }}>
-                        <TitleNavL4 active={activeTitle === "liquor"}>
-                            증류주
-                        </TitleNavL4>
-                    </Link>
-                    <Link to="/brand/new" style={{ textDecoration: "none" }}>
-                        <TitleNavL5 active={activeTitle === "new"}>
-                            신제품
-                        </TitleNavL5>
-                    </Link>
-                </TitleNav>
-            </TitleMain>
-            <Sidebtn />
-            <Notification>
-                전통주를 제외한 주류/담배 등은 관련 법령에 의거하여 인터넷
-                쇼핑몰에서는 판매가 불가합니다.
-            </Notification>
+        <div style={{ background: color.bg, color: color.ink }}>
+            <Top>
+                <div>
+                    <Title>
+                        이름과 도수로
+                        <br />
+                        한국 술을 찾아보세요
+                    </Title>
+                    <Search>
+                        <label htmlFor="drink-search">술 이름이나 제조사</label>
+                        <input
+                            id="drink-search"
+                            type="search"
+                            placeholder="예: 화요, 하이트진로"
+                            maxLength={50}
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                        />
+                    </Search>
+                </div>
+            </Top>
 
-            <Outline role="region">
-                {products.map((item) => (
-                    <Product key={item.id}>
-                        <Link
-                            to={`/brand/detail/${item.category}/${item.id}`}
-                            style={{
-                                textDecoration: "none",
-                                color: "#000",
-                                cursor: "pointer",
-                            }}
-                            aria-label={`${item.name}의 상세 페이지로 이동`}
+            <Body>
+                <Filters aria-label="필터">
+                    <div>
+                        <h2>종류</h2>
+                        <Options>
+                            {Object.entries(CATEGORY_LABEL).map(
+                                ([id, label]) => (
+                                    <KindLink
+                                        key={id}
+                                        to={`/brand/${id}`}
+                                        $active={id === category}
+                                        aria-current={
+                                            id === category ? "page" : undefined
+                                        }
+                                    >
+                                        {label}
+                                        <span>{counts[id] ?? ""}</span>
+                                    </KindLink>
+                                ),
+                            )}
+                        </Options>
+                    </div>
+                    <div>
+                        <h2>도수</h2>
+                        <Options>
+                            {BANDS.map(({ id, label }) => (
+                                <BandButton
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setBandId(id)}
+                                    $active={id === bandId}
+                                    aria-pressed={id === bandId}
+                                >
+                                    {label}
+                                </BandButton>
+                            ))}
+                        </Options>
+                    </div>
+                    <Notice>
+                        전통주를 제외한 주류는 관련 법령에 따라 인터넷
+                        쇼핑몰에서 판매할 수 없습니다.
+                    </Notice>
+                </Filters>
+
+                <section aria-label="상품 목록">
+                    <ListHead>
+                        <p role="status">
+                            {loading
+                                ? "불러오는 중입니다"
+                                : `${CATEGORY_LABEL[category]} ${filtered.length}종`}
+                        </p>
+                        <OutlineButton
+                            type="button"
+                            onClick={() => setSorted((prev) => !prev)}
+                            aria-pressed={sorted}
                         >
-                            <ProductImg
-                                src={item.url}
-                                alt={`${item.name} 이미지`}
-                                onError={imgError}
-                            />
-                            <ProductImgName>{item.name}</ProductImgName>
-                            <ProductImgCompany>
-                                {item.company}
-                            </ProductImgCompany>
-                        </Link>
+                            {sorted
+                                ? "기본 순서로 보기"
+                                : "도수 낮은 순으로 보기"}
+                        </OutlineButton>
+                    </ListHead>
 
-                        <Favorite
-                            onClick={() => handleHeart(item.id)}
-                            active={favorite[category]?.includes(item.id)}
-                            aria-label={`좋아요 ${
-                                favorite[category]?.includes(item.id)
-                                    ? "취소"
-                                    : "추가"
-                            } 버튼`}
-                        >
-                            <FaRegHeart />
-                            <FavoriteNumber>
-                                {favoriteCounts[category]?.[item.id] || 0}
-                            </FavoriteNumber>
-                        </Favorite>
-                    </Product>
-                ))}
-            </Outline>
+                    {error && (
+                        <Status role="alert">
+                            <p>상품을 불러오지 못했습니다.</p>
+                            <OutlineButton type="button" onClick={retry}>
+                                다시 시도
+                            </OutlineButton>
+                        </Status>
+                    )}
 
-            {loading && (
-                <Loader role="status" aria-live="polite">
-                    <img src="/img/Spinner.webp" alt="로딩 중..." />
-                </Loader>
-            )}
+                    {!loading && !error && filtered.length === 0 && (
+                        <Status>
+                            <p>조건에 맞는 술이 없습니다.</p>
+                            <OutlineButton type="button" onClick={resetFilters}>
+                                검색과 도수 초기화
+                            </OutlineButton>
+                        </Status>
+                    )}
 
-            <div
-                ref={loader}
-                style={{ height: "100px", background: "transparent" }}
-            ></div>
+                    <Grid>
+                        {loading &&
+                            Array.from({ length: 8 }, (_, i) => (
+                                <Skeleton key={i} aria-hidden="true" />
+                            ))}
+                        {products.map((item) => {
+                            const key = `${item.category}-${item.id}`;
+                            const saved = isSaved(item);
+                            return (
+                                <Card key={key}>
+                                    <CardLink
+                                        to={`/brand/detail/${item.category}/${item.id}`}
+                                    >
+                                        <img
+                                            src={bottleImage(item.url, 480)}
+                                            alt=""
+                                            loading="lazy"
+                                            onError={showFallbackImage}
+                                        />
+                                        <h2>{item.name}</h2>
+                                        <Maker>{item.company}</Maker>
+                                        <Spec>
+                                            <strong>{item.alcohol}</strong>
+                                            <span>
+                                                {item.style}, {item.netw}
+                                            </span>
+                                        </Spec>
+                                    </CardLink>
+                                    <Favorite
+                                        type="button"
+                                        onClick={() => handleHeart(item)}
+                                        disabled={pendingKey === key}
+                                        $active={saved}
+                                        aria-pressed={saved}
+                                        aria-label={`${item.name} 좋아요`}
+                                    >
+                                        {saved ? <FaHeart /> : <FaRegHeart />}
+                                        {favoriteCounts[item.category]?.[
+                                            item.id
+                                        ] || 0}
+                                    </Favorite>
+                                </Card>
+                            );
+                        })}
+                    </Grid>
+                    <div ref={loader} />
+                </section>
+            </Body>
 
-            {savedMessage && (
-                <SavedMessage role="alert" aria-live="assertive">
-                    {savedMessage}
-                </SavedMessage>
-            )}
-        </Container>
+            {toast && <Toast role="status">{toast}</Toast>}
+        </div>
     );
 }

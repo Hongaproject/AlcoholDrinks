@@ -107,6 +107,13 @@ section {
 }
 body {
     line-height: 1;
+    color: #1b2038;
+    font-family: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic",
+        sans-serif;
+}
+:focus-visible {
+    outline: 3px solid #f0a830;
+    outline-offset: 2px;
 }
 ol,
 ul {

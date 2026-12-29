@@ -2,8 +2,6 @@ const admin = require("firebase-admin");
 const path = require("path");
 const fs = require("fs");
 
-// 🔥 fetch는 Node 18+ 이상에서는 전역(global) 사용 가능하므로 import 생략
-
 // 서비스 키 로드
 const serviceAccount = JSON.parse(
     fs.readFileSync(path.join(__dirname, "../../serviceAccountKey.json")),
@@ -16,11 +14,14 @@ admin.initializeApp({
 
 const db = admin.firestore();
 
-// fetch로 public 폴더에서 JSON 불러오기
-const fetchJson = async (name) => {
-    const res = await fetch(`http://localhost:3000/db/${name}.json`);
-    return res.json();
-};
+// public/db 폴더의 JSON 읽기
+const readJson = (name) =>
+    JSON.parse(
+        fs.readFileSync(
+            path.join(__dirname, "../../public/db", `${name}.json`),
+            "utf8",
+        ),
+    );
 
 const uploadToFirestore = async () => {
     const datasetNames = [
@@ -34,7 +35,7 @@ const uploadToFirestore = async () => {
 
     for (const name of datasetNames) {
         try {
-            const data = await fetchJson(name);
+            const data = readJson(name);
             const docRef = db.collection("brandlistdata").doc(name);
             await docRef.set({ data });
             console.log(`✅ ${name}.json 업로드 완료`);

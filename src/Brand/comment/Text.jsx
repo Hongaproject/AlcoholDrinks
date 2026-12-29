@@ -45,6 +45,8 @@ const Username = styled.span`
     font-size: 15px;
 `;
 const Payload = styled.p`
+    line-height: 1.5;
+    overflow-wrap: anywhere;
     margin: 10px 0px;
     font-size: 18px;
 
@@ -69,7 +71,7 @@ const SaveButton = styled(Button)`
     background-color: #1d9bf0;
 `;
 
-export default function Text({ username, text, userId, id }) {
+export default function Text({ username, text, userId, id, onChanged }) {
     const [isEditMod, setIsEditMod] = useState(false);
     const [editText, setEditText] = useState(text);
 
@@ -81,14 +83,17 @@ export default function Text({ username, text, userId, id }) {
         if (!ok || user?.uid !== userId) return;
         try {
             await deleteDoc(doc(db, "texts", id));
+            onChanged();
         } catch (err) {
-            console.log(err);
+            console.error("상품평 처리 오류:", err.code);
+            alert("처리하지 못했습니다. 다시 시도해주세요.");
         }
     };
 
     // 텍스트 수정 함수
     const onEdit = async () => {
         if (user?.uid !== userId) return;
+        setEditText(text);
         setIsEditMod(true);
     };
 
@@ -99,13 +104,17 @@ export default function Text({ username, text, userId, id }) {
 
     // 텍스트 저장 함수
     const onSave = async () => {
-        if (user?.uid !== userId) return;
+        const nextText = editText.trim();
+        if (user?.uid !== userId || nextText === "" || nextText.length > 100)
+            return;
         try {
             const docRef = doc(db, "texts", id);
-            await updateDoc(docRef, { text: editText });
+            await updateDoc(docRef, { text: nextText });
             setIsEditMod(false);
+            onChanged();
         } catch (err) {
-            console.log(err);
+            console.error("상품평 처리 오류:", err.code);
+            alert("처리하지 못했습니다. 다시 시도해주세요.");
         }
     };
 
@@ -118,19 +127,20 @@ export default function Text({ username, text, userId, id }) {
                         <>
                             <input
                                 type="text"
+                                maxLength={100}
                                 value={editText}
                                 onChange={(e) => setEditText(e.target.value)}
                                 aria-label="텍스트 편집"
                             />
                         </>
                     ) : (
-                        <p aria-live="polite">{text}</p>
+                        text
                     )}
                 </Payload>
                 {user?.uid === userId ? (
                     <>
                         <Button onClick={onDelete} aria-label="텍스트 삭제">
-                            Delete
+                            삭제
                         </Button>
                         {isEditMod ? (
                             <>
@@ -138,18 +148,18 @@ export default function Text({ username, text, userId, id }) {
                                     onClick={onCancel}
                                     aria-label="수정 취소"
                                 >
-                                    Cancle
+                                    취소
                                 </Button>
                                 <SaveButton
                                     onClick={onSave}
                                     aria-label="수정 내용 저장"
                                 >
-                                    Save
+                                    저장
                                 </SaveButton>
                             </>
                         ) : (
                             <Button onClick={onEdit} aria-label="댓글 수정">
-                                Edit
+                                수정
                             </Button>
                         )}
                     </>

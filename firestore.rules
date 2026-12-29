@@ -1,0 +1,74 @@
+rules_version = '2';
+
+service cloud.firestore {
+    match /databases/{database}/documents {
+        function signedIn() {
+            return request.auth != null;
+        }
+
+        // 한 카테고리에서 상품 하나의 숫자만 바뀌었는지 확인
+        function countOk(category) {
+            let before = resource.data.get(category, {});
+            let after = request.resource.data.get(category, {});
+            return after is map
+                && after.diff(before).affectedKeys().size() <= 1;
+        }
+
+        function validText(text) {
+            return text is string && text.size() > 0 && text.size() <= 100;
+        }
+
+        // 상품·회사 정보: 누구나 읽기, 수정은 관리자 스크립트만 가능
+        match /brandlistdata/{docId} {
+            allow read: if true;
+            allow write: if false;
+        }
+
+        // 회원 정보(찜 목록): 본인만 접근
+        match /users/{uid} {
+            allow get, create, update: if signedIn() && request.auth.uid == uid;
+            allow list, delete: if false;
+        }
+
+        // 닉네임 중복 확인: 이름 하나씩만 조회, 등록 후 변경 불가
+        match /nicknames/{name} {
+            allow get: if true;
+            allow create: if signedIn()
+                && request.resource.data.keys().hasOnly(['uid'])
+                && request.resource.data.uid == request.auth.uid
+                && name.size() <= 12;
+            allow list, update, delete: if false;
+        }
+
+        // 상품평: 누구나 읽기, 작성자 본인만 수정·삭제
+        match /texts/{textId} {
+            allow read: if true;
+            allow create: if signedIn()
+                && request.resource.data.keys().hasOnly(
+                    ['text', 'createdAT', 'username', 'userId', 'productId', 'category'])
+                && request.resource.data.userId == request.auth.uid
+                && request.resource.data.username == request.auth.token.get('name', 'Anonymous')
+                && validText(request.resource.data.text)
+                && request.resource.data.createdAT is int
+                && request.resource.data.productId is string
+                && request.resource.data.category in
+                    ['soju', 'beer', 'makgeolli', 'liquor', 'new'];
+            allow update: if signedIn()
+                && resource.data.userId == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+                && validText(request.resource.data.text);
+            allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+        }
+
+        // 좋아요 수: 로그인한 사용자가 한 번에 상품 하나만 변경
+        match /favoriteCounts/global {
+            allow get: if true;
+            allow update: if signedIn()
+                && request.resource.data.diff(resource.data).affectedKeys().size() <= 1
+                && request.resource.data.keys().hasOnly(
+                    ['soju', 'beer', 'makgeolli', 'liquor', 'new'])
+                && countOk('soju') && countOk('beer') && countOk('makgeolli')
+                && countOk('liquor') && countOk('new');
+        }
+    }
+}

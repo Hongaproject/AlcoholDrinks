@@ -8,7 +8,7 @@ import {
     startAfter,
     getCountFromServer,
 } from "firebase/firestore";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../../firebase";
 import styled from "styled-components";
 import Text from "./Text";
@@ -48,66 +48,88 @@ const PageNumber = styled.span`
     margin: 0 10px;
 `;
 
-export default function Comments({ category, productId }) {
+const Message = styled.p`
+    padding: 20px;
+    text-align: center;
+    color: #565d7a;
+`;
+
+const PAGE_SIZE = 10;
+
+// postedCount: 상품평을 새로 등록할 때마다 1씩 커지는 값
+export default function Comments({ category, productId, postedCount }) {
     const [texts, setTexts] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [lastVisible, setLastVisible] = useState(null);
     const [totalPages, setTotalPages] = useState(1);
-    const textsPerPage = 10;
+    const [version, setVersion] = useState(0); // 수정·삭제 후 다시 읽기
+    const [failed, setFailed] = useState(false);
+    const handledPost = useRef(0);
 
-    // 전체 텍스트 개수 가져오는 함수
-    const fetchTotalTextsCount = async () => {
-        const textsQuery = query(
-            collection(db, "texts"),
-            where("productId", "==", productId),
-            where("category", "==", category),
-        );
-        const snapshot = await getCountFromServer(textsQuery);
-        return snapshot.data().count;
-    };
+    // 원하는 페이지까지 순서대로 이동하며 상품평을 읽는 함수
+    const fetchPage = useCallback(
+        async (page) => {
+            const base = query(
+                collection(db, "texts"),
+                where("productId", "==", productId),
+                where("category", "==", category),
+                orderBy("createdAT", "asc"),
+            );
+            let snapshot = null;
+            for (let i = 1; i <= page; i += 1) {
+                const last = snapshot?.docs[snapshot.docs.length - 1];
+                if (i > 1 && !last) break;
+                snapshot = await getDocs(
+                    last
+                        ? query(base, startAfter(last), limit(PAGE_SIZE))
+                        : query(base, limit(PAGE_SIZE)),
+                );
+            }
+            return snapshot.docs.map((item) => ({
+                ...item.data(),
+                id: item.id,
+            }));
+        },
+        [category, productId],
+    );
 
-    // 페이지를 따라 텍스트를 가져오는 함수
-    const fetchTexts = async (page) => {
-        if (!productId) return;
-
-        let textsQuery = query(
-            collection(db, "texts"),
-            where("productId", "==", productId),
-            where("category", "==", category),
-            orderBy("createdAT", "asc"),
-            limit(textsPerPage),
-        );
-
-        if (page > 1 && lastVisible) {
-            textsQuery = query(textsQuery, startAfter(lastVisible));
-        }
-
-        const snapshot = await getDocs(textsQuery);
-        const newTexts = snapshot.docs.map((doc) => {
-            const { text, createdAT, username, userId } = doc.data();
-            return {
-                text,
-                createdAT,
-                username,
-                userId,
-                id: doc.id,
-            };
-        });
-
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
-        setTexts(newTexts);
-    };
-
-    // 페이지와 관련된 데이터를 초기화하는 useEffect
     useEffect(() => {
-        const initializePagination = async () => {
-            const totalCount = await fetchTotalTextsCount();
-            const calculatedTotalPages = Math.ceil(totalCount / textsPerPage);
-            setTotalPages(calculatedTotalPages > 0 ? calculatedTotalPages : 1);
-            fetchTexts(currentPage);
+        let ignore = false;
+
+        const load = async () => {
+            try {
+                const countSnapshot = await getCountFromServer(
+                    query(
+                        collection(db, "texts"),
+                        where("productId", "==", productId),
+                        where("category", "==", category),
+                    ),
+                );
+                const pages = Math.max(
+                    1,
+                    Math.ceil(countSnapshot.data().count / PAGE_SIZE),
+                );
+                // 새 글을 등록했으면 그 글이 있는 마지막 페이지로 이동
+                const isNewPost = handledPost.current !== postedCount;
+                const page = isNewPost ? pages : Math.min(currentPage, pages);
+                const nextTexts = await fetchPage(page);
+                if (ignore) return;
+
+                handledPost.current = postedCount;
+                setTotalPages(pages);
+                setCurrentPage(page);
+                setTexts(nextTexts);
+                setFailed(false);
+            } catch (error) {
+                console.error("상품평을 불러오지 못했습니다:", error.code);
+                if (!ignore) setFailed(true);
+            }
         };
-        initializePagination();
-    }, [category, productId, currentPage]);
+
+        load();
+        return () => {
+            ignore = true;
+        };
+    }, [category, productId, currentPage, version, postedCount, fetchPage]);
 
     // 이전 페이지로 이동하는 함수
     const handlePrevPage = () => {
@@ -125,8 +147,18 @@ export default function Comments({ category, productId }) {
 
     return (
         <Container>
+            {failed && (
+                <Message role="alert">상품평을 불러오지 못했습니다.</Message>
+            )}
+            {!failed && texts.length === 0 && (
+                <Message>아직 상품평이 없습니다.</Message>
+            )}
             {texts.map((text) => (
-                <Text key={text.id} {...text} />
+                <Text
+                    key={text.id}
+                    {...text}
+                    onChanged={() => setVersion((prev) => prev + 1)}
+                />
             ))}
             <PaginationControls role="navigation" aria-label="페이지네이션">
                 <PaginationButton

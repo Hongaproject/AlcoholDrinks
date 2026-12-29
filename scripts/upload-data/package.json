@@ -1,0 +1,9 @@
+{
+    "name": "upload-data",
+    "private": true,
+    "description": "public/db의 상품 데이터를 Firestore에 올리는 관리자 도구",
+    "main": "index.js",
+    "dependencies": {
+        "firebase-admin": "^13.10.0"
+    }
+}

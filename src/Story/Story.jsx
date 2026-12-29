@@ -34,7 +34,6 @@ const TitleMain = styled.div`
 
 // ----- 텍스트 스타일 반응형 적용 -----
 const TitlePoint = styled.p`
-    font-family: "JejuHallasan";
     font-style: normal;
     font-weight: 400;
     font-size: 128px;

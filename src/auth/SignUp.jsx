@@ -1,15 +1,13 @@
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { auth, db } from "../firebase"; // firebase.js 파일에서 auth 가져오기
-import { FirebaseError } from "firebase/app";
 import styled from "styled-components";
 import { useUserContext } from "./Context/UserContext";
-import { collection, getDocs, query, where } from "firebase/firestore";
 
 const Container = styled.div`
-    height: 100vh;
-    width: 100vw;
+    min-height: 100vh;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -17,7 +15,8 @@ const Container = styled.div`
 `;
 
 const SignupModal = styled.div`
-    width: 450px;
+    width: 100%;
+    max-width: 450px;
     padding: 50px 0;
     display: flex;
     flex-direction: column;
@@ -101,20 +100,32 @@ export default function SignUp() {
         )
             return;
 
+        const nickname = name.trim();
+
         if (password !== confirmPassword) {
             setErr("비밀번호가 일치하지 않습니다.");
             return;
         }
 
-        if (password.length < 6) {
-            setErr("비밀번호는 6자 이상이어야 합니다.");
+        if (!/^[가-힣a-zA-Z0-9_]{2,12}$/.test(nickname)) {
+            setErr("닉네임은 한글, 영문, 숫자, _로 2~12자까지 쓸 수 있습니다.");
+            return;
+        }
+
+        if (
+            password.length < 8 ||
+            !/[a-zA-Z]/.test(password) ||
+            !/[0-9]/.test(password)
+        ) {
+            setErr("비밀번호는 영문과 숫자를 포함해 8자 이상이어야 합니다.");
             return;
         }
 
         try {
-            const user = await submitSignUp(name, email, password);
+            const user = await submitSignUp(nickname, email, password);
             if (user) {
-                navigate("/login");
+                alert("가입이 완료되었습니다. 인증 메일을 확인해주세요.");
+                navigate("/");
             }
         } catch (error) {
             setErr("회원가입 중 오류가 발생했습니다.");
@@ -133,15 +144,17 @@ export default function SignUp() {
                         value={email}
                         onChange={onChange}
                         required
+                        autoComplete="email"
                         aria-label="이메일 입력"
                     />
                     <Input
                         type="password"
-                        placeholder="비밀번호 6자 이상 입력해주세요."
+                        placeholder="영문, 숫자 포함 8자 이상"
                         name="password"
                         value={password}
                         onChange={onChange}
                         required
+                        autoComplete="new-password"
                         aria-label="비밀번호 입력"
                     />
                     <Input
@@ -151,6 +164,7 @@ export default function SignUp() {
                         value={confirmPassword}
                         onChange={onChange}
                         required
+                        autoComplete="new-password"
                         aria-label="비밀번호 확인"
                     />
                     <Input
@@ -160,6 +174,7 @@ export default function SignUp() {
                         value={name}
                         onChange={onChange}
                         required
+                        maxLength={12}
                         aria-label="닉네임 입력"
                     />
                     <Input

@@ -2,18 +2,18 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { auth, db } from "../../firebase";
 import {
     arrayUnion,
-    collection,
     doc,
     getDoc,
-    getDocs,
-    query,
+    runTransaction,
     setDoc,
     updateDoc,
-    where,
+    writeBatch,
 } from "firebase/firestore";
 import {
     createUserWithEmailAndPassword,
     onAuthStateChanged,
+    sendEmailVerification,
+    sendPasswordResetEmail,
     signInWithEmailAndPassword,
     signInWithPopup,
     updateProfile,
@@ -46,14 +46,18 @@ export const UserProvider = ({ children }) => {
                     if (userDoc.exists()) {
                         setSavedItems(userDoc.data().savedItems || []);
                     } else {
-                        await setDoc(userDocRef, { savedItems: [] });
+                        await setDoc(
+                            userDocRef,
+                            { savedItems: [] },
+                            { merge: true },
+                        );
                     }
                 } else {
                     setUser(null);
                     setSavedItems([]);
                 }
             } catch (error) {
-                console.error("Error in auth state change: ", error);
+                console.error("Error in auth state change: ", error.code);
             }
         });
         return () => unsubscribe(); // 언마운트시 해제
@@ -67,12 +71,9 @@ export const UserProvider = ({ children }) => {
                 const countsDoc = await getDoc(countsDocRef);
                 if (countsDoc.exists()) {
                     setFavoriteCounts(countsDoc.data());
-                } else {
-                    await setDoc(countsDocRef, {});
-                    setFavoriteCounts({});
                 }
             } catch (error) {
-                console.error("Error fetching favorite counts: ", error);
+                console.error("Error fetching favorite counts: ", error.code);
             }
         };
         fetchFavoriteCounts();
@@ -80,52 +81,75 @@ export const UserProvider = ({ children }) => {
 
     // 저장 상품 함수
     const saveItem = async (item) => {
-        if (user) {
+        if (user && auth.currentUser) {
             try {
                 const userRef = doc(db, "users", auth.currentUser.uid);
                 await updateDoc(userRef, {
                     savedItems: arrayUnion(item),
                 });
                 setSavedItems((prevItems) => [...prevItems, item]);
+                return true;
             } catch (error) {
-                console.error("Error saving item: ", error);
+                console.error("Error saving item: ", error.code);
             }
         }
+        return false;
     };
 
     // 저장 상품 삭제 함수
-    const removeItem = async (itemId) => {
+    const removeItem = async (itemId, category) => {
         if (user) {
             try {
                 const userRef = doc(db, "users", auth.currentUser.uid);
                 const userDoc = await getDoc(userRef);
                 const updatedItems = userDoc
                     .data()
-                    .savedItems.filter((item) => item.id !== itemId);
+                    .savedItems.filter(
+                        (item) =>
+                            !(
+                                item.id === itemId &&
+                                (!category || item.category === category)
+                            ),
+                    );
                 await updateDoc(userRef, {
                     savedItems: updatedItems,
                 });
                 setSavedItems(updatedItems);
+                return true;
             } catch (error) {
-                console.error("Error removing item: ", error);
+                console.error("Error removing item: ", error.code);
             }
         }
+        return false;
     };
 
     // 저장 상품 카운터 증가 함수
     const incrementFavoriteCount = async (category, itemId) => {
         try {
             const countsDocRef = doc(db, "favoriteCounts", "global");
-            const countsDoc = await getDoc(countsDocRef);
-            const counts = countsDoc.data();
-            if (!counts[category]) {
-                counts[category] = {};
-            }
-            counts[category][itemId] = (counts[category][itemId] || 0) + 1;
-            await updateDoc(countsDocRef, counts);
-            setFavoriteCounts(counts);
+            let nextCount = 0;
+
+            await runTransaction(db, async (transaction) => {
+                const countsDoc = await transaction.get(countsDocRef);
+                const counts = countsDoc.exists() ? countsDoc.data() : {};
+                if (!counts[category]) {
+                    counts[category] = {};
+                }
+                const currentCount = counts[category][itemId] || 0;
+                nextCount = currentCount + 1;
+                counts[category][itemId] = nextCount;
+                transaction.set(countsDocRef, counts);
+            });
+
+            setFavoriteCounts((prev) => ({
+                ...prev,
+                [category]: {
+                    ...(prev[category] || {}),
+                    [itemId]: nextCount,
+                },
+            }));
         } catch (error) {
-            console.error("Error incrementing favorite count: ", error);
+            console.error("Error incrementing favorite count: ", error.code);
         }
     };
 
@@ -133,18 +157,29 @@ export const UserProvider = ({ children }) => {
     const decrementFavoriteCount = async (category, itemId) => {
         try {
             const countsDocRef = doc(db, "favoriteCounts", "global");
-            const countsDoc = await getDoc(countsDocRef);
-            const counts = countsDoc.data();
-            if (counts[category] && counts[category][itemId]) {
-                counts[category][itemId] = Math.max(
-                    0,
-                    counts[category][itemId] - 1,
-                );
-                await updateDoc(countsDocRef, counts);
-                setFavoriteCounts(counts);
-            }
+            let nextCount = 0;
+
+            await runTransaction(db, async (transaction) => {
+                const countsDoc = await transaction.get(countsDocRef);
+                const counts = countsDoc.exists() ? countsDoc.data() : {};
+                if (!counts[category]) {
+                    counts[category] = {};
+                }
+                const currentCount = counts[category][itemId] || 0;
+                nextCount = Math.max(0, currentCount - 1);
+                counts[category][itemId] = nextCount;
+                transaction.set(countsDocRef, counts);
+            });
+
+            setFavoriteCounts((prev) => ({
+                ...prev,
+                [category]: {
+                    ...(prev[category] || {}),
+                    [itemId]: nextCount,
+                },
+            }));
         } catch (error) {
-            console.error("Error decrementing favorite count: ", error);
+            console.error("Error decrementing favorite count: ", error.code);
         }
     };
 
@@ -155,32 +190,49 @@ export const UserProvider = ({ children }) => {
         try {
             setIsLoading(true);
 
-            const checkNickname = query(
-                collection(db, "users"),
-                where("displayName", "==", name),
-            );
-            const querySnapshot = await getDocs(checkNickname);
-            if (!querySnapshot.empty) {
+            // 다른 회원의 정보를 읽지 않도록 닉네임만 따로 확인
+            const nicknameRef = doc(db, "nicknames", name);
+            if ((await getDoc(nicknameRef)).exists()) {
                 setErr("이미 사용 중인 닉네임입니다.");
                 return;
             }
 
-            const userCreate = await createUserWithEmailAndPassword(
+            const { user: newUser } = await createUserWithEmailAndPassword(
                 auth,
                 email,
                 password,
             );
-            await updateProfile(userCreate.user, { displayName: name }); // 사용자 프로필 업데이트
+            await updateProfile(newUser, { displayName: name });
 
-            const userDocRef = doc(db, "users", userCreate.user.uid);
-            await setDoc(userDocRef, { displayName: name, savedItems: [] });
+            const batch = writeBatch(db);
+            batch.set(nicknameRef, { uid: newUser.uid });
+            batch.set(
+                doc(db, "users", newUser.uid),
+                { displayName: name, savedItems: [] },
+                { merge: true },
+            );
+            // 계정은 이미 만들어졌으므로 닉네임 저장 실패로 가입을 되돌리지 않음
+            await batch
+                .commit()
+                .catch((e) => console.error("닉네임 저장 오류:", e.code));
 
-            setUser({ name }); // Context에 사용자 정보 설정
-            return userCreate.user;
+            setUser({ name });
+            // 인증 메일을 못 보내도 가입은 완료된 상태로 유지
+            sendEmailVerification(newUser).catch((e) =>
+                console.error("인증 메일 발송 오류:", e.code),
+            );
+            return newUser;
         } catch (e) {
             if (e instanceof FirebaseError) {
                 if (e.code === "auth/email-already-in-use") {
                     setErr("이미 사용 중인 이메일입니다.");
+                } else if (e.code === "auth/invalid-email") {
+                    setErr("올바른 이메일 형식을 입력해주세요.");
+                } else if (
+                    e.code === "auth/weak-password" ||
+                    e.code === "auth/password-does-not-meet-requirements"
+                ) {
+                    setErr("더 안전한 비밀번호를 입력해주세요.");
                 } else {
                     setErr(
                         "회원가입 중 오류가 발생했습니다. 다시 시도해주세요.",
@@ -190,6 +242,23 @@ export const UserProvider = ({ children }) => {
         } finally {
             setIsLoading(false);
         }
+    };
+
+    // 비밀번호 재설정 메일 발송 (가입 여부는 알려주지 않음)
+    const resetPassword = async (email) => {
+        setErr("");
+        try {
+            await sendPasswordResetEmail(auth, email);
+        } catch (e) {
+            if (e.code === "auth/user-not-found") return true;
+            setErr(
+                e.code === "auth/invalid-email"
+                    ? "올바른 이메일 형식을 입력해주세요."
+                    : "메일을 보내지 못했습니다. 잠시 후 다시 시도해주세요.",
+            );
+            return false;
+        }
+        return true;
     };
 
     // 사용자 로그인 함수
@@ -207,18 +276,22 @@ export const UserProvider = ({ children }) => {
             setUser({ name: user.displayName, photoURL: user.photoURL }); // Context에 사용자 정보 설정
             return user;
         } catch (e) {
-            console.error("Full Error:", e); // 전체 에러 로그 출력
-            console.log("Email:", email, "Password:", password); // 입력값 확인
+            console.error("로그인 오류:", e.code); // 이메일·비밀번호 등 개인정보는 기록하지 않음
 
             if (e instanceof FirebaseError) {
-                if (e.code === "auth/user-not-found") {
-                    setErr("해당 이메일로 가입된 사용자가 없습니다.");
-                } else if (e.code === "auth/wrong-password") {
-                    setErr("비밀번호가 올바르지 않습니다.");
+                // 가입된 이메일인지 추측할 수 없도록 같은 문구 사용
+                if (
+                    [
+                        "auth/user-not-found",
+                        "auth/wrong-password",
+                        "auth/invalid-credential",
+                    ].includes(e.code)
+                ) {
+                    setErr("이메일 혹은 비밀번호가 올바르지 않습니다.");
                 } else if (e.code === "auth/invalid-email") {
                     setErr("올바른 이메일 형식을 입력해주세요.");
-                } else if (e.code === "auth/invalid-credential") {
-                    setErr("이메일 혹은 비밀번호가 올바르지 않습니다.");
+                } else if (e.code === "auth/too-many-requests") {
+                    setErr("시도가 너무 많습니다. 잠시 후 다시 시도해주세요.");
                 } else {
                     setErr("로그인 중 오류가 발생했습니다. 다시 시도해주세요.");
                 }
@@ -237,8 +310,11 @@ export const UserProvider = ({ children }) => {
             setUser({ name: user.displayName, photoURL: user.photoURL }); // Context에 사용자 정보 설정 photoURL
             return user;
         } catch (e) {
-            if (e instanceof FirebaseError) {
-                setErr(e.message);
+            if (
+                e.code !== "auth/popup-closed-by-user" &&
+                e.code !== "auth/cancelled-popup-request"
+            ) {
+                setErr("로그인하지 못했습니다. 다시 시도해주세요.");
             }
         } finally {
             setIsLoading(false);
@@ -262,6 +338,7 @@ export const UserProvider = ({ children }) => {
                 submitLogin,
                 submitOauth,
                 submitSignUp,
+                resetPassword,
             }}
         >
             {children}

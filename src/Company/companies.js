@@ -33,6 +33,7 @@ export const COMPANIES = [
         maker: "지평주조",
         region: "경기 양평",
         area: "경기·강원",
+        homepage: "https://jpjujo.com/",
     },
     {
         name: "배상면주가",

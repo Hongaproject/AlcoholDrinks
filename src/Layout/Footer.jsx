@@ -60,24 +60,11 @@ export default function Footer() {
                         전통주를 제외한 주류는 관련 법령에 따라 인터넷
                         쇼핑몰에서 판매할 수 없습니다.
                     </p>
-                    <p>© 2024 홍성원 All Rights Reserved.</p>
+                    <p>제품 사진과 상표의 권리는 각 제조사에 있습니다.</p>
+                    <p>© 2024–{new Date().getFullYear()} 홍성원</p>
                 </Notice>
-                <Links aria-label="문의와 외부 링크">
+                <Links aria-label="문의">
                     <Link to="/mail">문의하기</Link>
-                    <a
-                        href="https://github.com/Hongaproject"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        GitHub
-                    </a>
-                    <a
-                        href="https://velog.io/@hongga/posts"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        Velog
-                    </a>
                 </Links>
             </Inner>
         </Container>

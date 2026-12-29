@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import styled from "styled-components";
+import { useSeo } from "../seo/useSeo";
 
 const Container = styled.div`
     display: flex;
@@ -39,6 +40,8 @@ const Button = styled.button`
 `;
 
 export default function Error404() {
+    useSeo({ title: "없는 페이지 | 대한민국 모든 주류", noindex: true });
+
     return (
         <Container>
             <Title>404 ERROR</Title>

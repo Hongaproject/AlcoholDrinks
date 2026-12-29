@@ -7,6 +7,8 @@ import Comments from "../comment/Comments";
 import { AwardTable } from "../awards";
 import { Page } from "../../Layout/PageParts";
 import { color } from "../../styles/theme";
+import { firstSentence, productSeo } from "../../seo/product";
+import { useSeo } from "../../seo/useSeo";
 import useDrinks, { CATEGORY_LABEL } from "../../hooks/useDrinks";
 import { bottleImage, showFallbackImage } from "../../utils/cloudinary";
 
@@ -185,6 +187,30 @@ export default function DrinksDetail() {
     const [text, setText] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
+
+    // 신제품에 있는 술이 원래 종류에도 있으면 그쪽을 대표 주소로 사용
+    const original =
+        category === "new" &&
+        drinks.find(
+            (item) =>
+                item.category !== "new" && item.name === alcoholItem?.name,
+        );
+    const notFound = !loading && !error && !alcoholItem;
+    useSeo(
+        alcoholItem
+            ? {
+                  ...productSeo({
+                      ...alcoholItem,
+                      intro: firstSentence(alcoholItem.discription),
+                  }),
+                  canonical: original
+                      ? `/brand/detail/${original.category}/${original.id}`
+                      : `/brand/detail/${category}/${id}`,
+              }
+            : notFound
+              ? { title: "없는 상품 | 대한민국 모든 주류", noindex: true }
+              : undefined,
+    );
 
     // ✅ 상품평 텍스트 변경
     const onTextChange = (e) => {

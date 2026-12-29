@@ -1,0 +1,5 @@
+# 모든 검색 로봇 허용. 로그인·회원가입·내 정보는 각 페이지의 noindex로 제외
+User-agent: *
+Allow: /
+
+Sitemap: https://korea-alcohol-drinks.vercel.app/sitemap.xml

@@ -18,7 +18,9 @@
         "test": "react-scripts test",
         "eject": "react-scripts eject",
         "upload-json": "npm --prefix scripts/upload-data install && node scripts/upload-data/index.js",
-        "postbuild": "node scripts/check-bundle.js"
+        "prebuild": "node scripts/seo/update-products.js",
+        "seo-products": "node scripts/seo/update-products.js",
+        "postbuild": "node scripts/seo/generate.js && node scripts/check-bundle.js"
     },
     "eslintConfig": {
         "extends": [

@@ -1,6 +1,7 @@
 const admin = require("firebase-admin");
 const path = require("path");
 const fs = require("fs");
+const updateProducts = require("../seo/update-products");
 
 // 서비스 키 로드
 const serviceAccount = JSON.parse(
@@ -51,6 +52,9 @@ const uploadToFirestore = async () => {
             process.exitCode = 1;
         }
     }
+
+    // 검색·카카오톡 미리보기용 정보도 함께 갱신. 커밋해서 배포해야 반영됨
+    await updateProducts();
 };
 
 uploadToFirestore().catch((error) => {

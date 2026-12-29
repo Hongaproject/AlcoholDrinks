@@ -94,23 +94,23 @@ function App() {
                     path: "/guide/liquor",
                     element: <Guide category="liquor" />,
                 },
+                {
+                    path: "/login",
+                    element: <Login />,
+                },
+                {
+                    path: "/signup",
+                    element: <SignUp />,
+                },
+                {
+                    path: "/profile",
+                    element: <Profile />,
+                },
+                {
+                    path: "/mail",
+                    element: <ServiceMail />,
+                },
             ],
-        },
-        {
-            path: "/login",
-            element: <Login />,
-        },
-        {
-            path: "/signup",
-            element: <SignUp />,
-        },
-        {
-            path: "/profile",
-            element: <Profile />,
-        },
-        {
-            path: "/mail",
-            element: <ServiceMail />,
         },
         {
             path: "/*",

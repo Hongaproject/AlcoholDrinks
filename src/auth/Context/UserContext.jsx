@@ -34,6 +34,7 @@ const UserContext = createContext();
 
 export const UserProvider = ({ children }) => {
     const [user, setUser] = useState(null);
+    const [authReady, setAuthReady] = useState(false); // 로그인 여부 확인이 끝났는지
     const [savedItems, setSavedItems] = useState([]);
     const [favoriteCounts, setFavoriteCounts] = useState({});
     const [isLoading, setIsLoading] = useState(false);
@@ -49,6 +50,7 @@ export const UserProvider = ({ children }) => {
                         name: currentUser.displayName,
                         photoURL: currentUser.photoURL,
                     });
+                    setAuthReady(true);
                     const userDocRef = doc(db, "users", currentUser.uid);
                     const userDoc = await getDoc(userDocRef);
                     if (userDoc.exists()) {
@@ -63,6 +65,7 @@ export const UserProvider = ({ children }) => {
                 } else {
                     setUser(null);
                     setSavedItems([]);
+                    setAuthReady(true);
                 }
             } catch (error) {
                 console.error("Error in auth state change: ", error.code);
@@ -325,6 +328,7 @@ export const UserProvider = ({ children }) => {
         <UserContext.Provider
             value={{
                 user,
+                authReady,
                 setUser,
                 savedItems,
                 favoriteCounts,

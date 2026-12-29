@@ -1,69 +1,14 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import styled from "styled-components";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+    Button,
+    Field,
+    Form,
+    FormPage,
+    Message,
+    Switcher,
+} from "../Layout/FormParts";
 import { useUserContext } from "./Context/UserContext";
-
-const Container = styled.div`
-    min-height: 100vh;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: #e3f2fd;
-`;
-
-const SignupModal = styled.div`
-    width: 100%;
-    max-width: 450px;
-    padding: 50px 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background-color: #f3f3f3;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-    border-radius: 10px;
-    box-sizing: border-box;
-`;
-
-const Title = styled.h1`
-    font-size: 48px;
-`;
-
-const Form = styled.form`
-    margin-top: 50px;
-    margin-bottom: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 100%;
-    align-items: center;
-`;
-
-const Input = styled.input`
-    padding: 10px 20px;
-    border-radius: 50px;
-    border: none;
-    width: 80%;
-    font-size: 16px;
-    box-sizing: border-box;
-
-    &[type="submit"] {
-        cursor: pointer;
-        background-color: #aab4c3;
-        &:hover {
-            opacity: 0.8;
-        }
-    }
-`;
-
-const Error = styled.span`
-    font-weight: 600;
-    color: tomato;
-    margin-top: 10px;
-`;
 
 export default function SignUp() {
     const [name, setName] = useState("");
@@ -72,6 +17,9 @@ export default function SignUp() {
     const [confirmPassword, setConfirmPassword] = useState("");
     const navigate = useNavigate();
     const { submitSignUp, err, isLoading, setErr } = useUserContext(); // Context에서 회원가입 함수 가져옴
+
+    // 다른 화면에서 남은 오류 문구를 지움
+    useEffect(() => setErr(""), [setErr]);
 
     const onChange = (e) => {
         const { name, value } = e.target;
@@ -133,62 +81,61 @@ export default function SignUp() {
     };
 
     return (
-        <Container>
-            <SignupModal>
-                <Title>회원가입</Title>
-                <Form onSubmit={onSubmit} aria-label="회원가입 작성 폼">
-                    <Input
-                        type="email"
-                        placeholder="이메일을 입력해주세요."
-                        name="email"
-                        value={email}
-                        onChange={onChange}
-                        required
-                        autoComplete="email"
-                        aria-label="이메일 입력"
-                    />
-                    <Input
-                        type="password"
-                        placeholder="영문, 숫자 포함 8자 이상"
-                        name="password"
-                        value={password}
-                        onChange={onChange}
-                        required
-                        autoComplete="new-password"
-                        aria-label="비밀번호 입력"
-                    />
-                    <Input
-                        type="password"
-                        placeholder="비밀번호 확인"
-                        name="confirmPassword"
-                        value={confirmPassword}
-                        onChange={onChange}
-                        required
-                        autoComplete="new-password"
-                        aria-label="비밀번호 확인"
-                    />
-                    <Input
-                        type="text"
-                        placeholder="닉네임을 입력해주세요."
-                        name="name"
-                        value={name}
-                        onChange={onChange}
-                        required
-                        maxLength={12}
-                        aria-label="닉네임 입력"
-                    />
-                    <Input
-                        type="submit"
-                        value={isLoading ? "Loading..." : "회원가입"}
-                        aria-label={isLoading ? "회원가입 진행 중" : "회원가입"}
-                    />
-                </Form>
-                {err !== "" ? (
-                    <Error role="alert" aria-label="assertive">
-                        {err}
-                    </Error>
-                ) : null}
-            </SignupModal>
-        </Container>
+        <FormPage
+            title="회원가입"
+            description="이메일로 1분이면 가입할 수 있습니다."
+        >
+            <Form onSubmit={onSubmit} aria-label="회원가입">
+                <Field
+                    label="이메일"
+                    hint="인증 메일을 받을 주소입니다."
+                    type="email"
+                    name="email"
+                    placeholder="name@example.com"
+                    value={email}
+                    onChange={onChange}
+                    required
+                    autoComplete="email"
+                />
+                <Field
+                    label="비밀번호"
+                    hint="영문과 숫자를 포함해 8자 이상"
+                    type="password"
+                    name="password"
+                    value={password}
+                    onChange={onChange}
+                    required
+                    autoComplete="new-password"
+                />
+                <Field
+                    label="비밀번호 확인"
+                    type="password"
+                    name="confirmPassword"
+                    placeholder="한 번 더 입력"
+                    value={confirmPassword}
+                    onChange={onChange}
+                    required
+                    autoComplete="new-password"
+                />
+                <Field
+                    label="닉네임"
+                    hint="한글, 영문, 숫자, _로 2~12자. 상품평에 이 이름이 보입니다."
+                    type="text"
+                    name="name"
+                    value={name}
+                    onChange={onChange}
+                    required
+                    maxLength={12}
+                    autoComplete="nickname"
+                />
+                <Message error>{err}</Message>
+                <Button type="submit" disabled={isLoading}>
+                    {isLoading ? "가입하는 중" : "회원가입"}
+                </Button>
+            </Form>
+            <Switcher>
+                이미 계정이 있으신가요? <Link to="/login">로그인</Link>
+            </Switcher>
+        </FormPage>
     );
 }

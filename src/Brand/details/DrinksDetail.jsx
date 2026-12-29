@@ -4,6 +4,7 @@ import styled from "styled-components";
 import { auth, db } from "../../firebase";
 import { addDoc, collection } from "firebase/firestore";
 import Comments from "../comment/Comments";
+import { AwardTable } from "../awards";
 import { device } from "../../breakpoints";
 import useDrinks from "../../hooks/useDrinks";
 import { bottleImage, showFallbackImage } from "../../utils/cloudinary";
@@ -496,6 +497,7 @@ export default function DrinksDetail() {
                         </ProductContent>
                     </ProductDiv>
                 </Product>
+                <AwardTable awards={alcoholItem.awards} />
             </Outline>
 
             <Section role="region" aria-labelledby="상품 설명">

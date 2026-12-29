@@ -5,6 +5,7 @@ import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { useUserContext } from "../auth/Context/UserContext";
 import useDrinks, { CATEGORY_LABEL } from "../hooks/useDrinks";
 import { color } from "../styles/theme";
+import { AwardBadge, hasAward } from "./awards";
 import { bottleImage, showFallbackImage } from "../utils/cloudinary";
 
 const PAGE_SIZE = 12; // 한 번에 보여줄 제품 수
@@ -188,13 +189,19 @@ const ListHead = styled.div`
     }
 `;
 
+const ListActions = styled.div`
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+`;
+
 const OutlineButton = styled.button`
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid ${color.border};
+    border: 1px solid ${({ $active }) => ($active ? color.navy : color.border)};
     border-radius: 8px;
-    color: ${color.ink};
-    background: ${color.white};
+    color: ${({ $active }) => ($active ? color.white : color.ink)};
+    background: ${({ $active }) => ($active ? color.navy : color.white)};
     font-family: inherit;
     font-size: 15px;
     cursor: pointer;
@@ -357,6 +364,7 @@ export default function BrandList({ category }) {
     const [query, setQuery] = useState("");
     const [bandId, setBandId] = useState("all");
     const [sorted, setSorted] = useState(false);
+    const [awardOnly, setAwardOnly] = useState(false); // 수상작만 보기
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [pendingKey, setPendingKey] = useState(""); // 저장 처리 중인 상품
     const [toast, setToast] = useState("");
@@ -393,14 +401,15 @@ export default function BrandList({ category }) {
             const inQuery = `${item.name} ${item.company}`
                 .toLowerCase()
                 .includes(keyword);
-            return inCategory && inBand && inQuery;
+            const inAward = !awardOnly || hasAward(item);
+            return inCategory && inBand && inQuery && inAward;
         });
 
         if (!sorted) return result;
         const lowest = (item) =>
             Math.min(...parseAlcohol(item.alcohol), Infinity);
         return result.sort((a, b) => lowest(a) - lowest(b));
-    }, [drinks, category, bandId, query, sorted]);
+    }, [drinks, category, bandId, query, sorted, awardOnly]);
 
     const products = filtered.slice(0, visibleCount);
     const hasMore = visibleCount < filtered.length;
@@ -408,7 +417,7 @@ export default function BrandList({ category }) {
     // 조건이 바뀌면 처음부터 다시 보여줌
     useEffect(() => {
         setVisibleCount(PAGE_SIZE);
-    }, [category, bandId, query, sorted]);
+    }, [category, bandId, query, sorted, awardOnly]);
 
     // 목록 끝이 가까워지면 제품을 추가로 보여줌
     useEffect(() => {
@@ -439,6 +448,7 @@ export default function BrandList({ category }) {
         );
 
     const resetFilters = () => {
+        setAwardOnly(false);
         setQuery("");
         setBandId("all");
     };
@@ -542,15 +552,24 @@ export default function BrandList({ category }) {
                                 ? "불러오는 중입니다"
                                 : `${CATEGORY_LABEL[category]} ${filtered.length}종`}
                         </p>
-                        <OutlineButton
-                            type="button"
-                            onClick={() => setSorted((prev) => !prev)}
-                            aria-pressed={sorted}
-                        >
-                            {sorted
-                                ? "기본 순서로 보기"
-                                : "도수 낮은 순으로 보기"}
-                        </OutlineButton>
+                        <ListActions>
+                            <OutlineButton
+                                type="button"
+                                onClick={() => setAwardOnly((prev) => !prev)}
+                                aria-pressed={awardOnly}
+                                $active={awardOnly}
+                            >
+                                수상작만 보기
+                            </OutlineButton>
+                            <OutlineButton
+                                type="button"
+                                onClick={() => setSorted((prev) => !prev)}
+                                aria-pressed={sorted}
+                                $active={sorted}
+                            >
+                                도수 낮은 순
+                            </OutlineButton>
+                        </ListActions>
                     </ListHead>
 
                     {error && (
@@ -566,7 +585,7 @@ export default function BrandList({ category }) {
                         <Status>
                             <p>조건에 맞는 술이 없습니다.</p>
                             <OutlineButton type="button" onClick={resetFilters}>
-                                검색과 도수 초기화
+                                조건 초기화
                             </OutlineButton>
                         </Status>
                     )}
@@ -581,6 +600,7 @@ export default function BrandList({ category }) {
                             const saved = isSaved(item);
                             return (
                                 <Card key={key}>
+                                    <AwardBadge awards={item.awards} />
                                     <CardLink
                                         to={`/brand/detail/${item.category}/${item.id}`}
                                     >

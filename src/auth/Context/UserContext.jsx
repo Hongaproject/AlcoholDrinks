@@ -24,6 +24,7 @@ import {
     updateProfile,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
+import { isKakaoUser } from "../account";
 import { MINUTE, readCache, writeCache } from "../../utils/cache";
 
 const COUNTS_KEY = "favorite-counts-v1";
@@ -92,8 +93,10 @@ export const UserProvider = ({ children }) => {
         }
     }, []);
 
+    // 카카오 회원은 카카오에서 본인 확인을 마쳤으므로 이메일 인증이 필요 없음
     // 이메일 인증 여부 확인. 방금 인증했다면 로그인 정보를 새로 받아옴
     const checkVerified = async (currentUser) => {
+        if (isKakaoUser(currentUser)) return true;
         const { claims } = await currentUser.getIdTokenResult();
         if (claims.email_verified) return true;
         await currentUser.reload();
@@ -206,6 +209,7 @@ export const UserProvider = ({ children }) => {
                 password,
             );
             await updateProfile(newUser, { displayName: name });
+            await newUser.getIdToken(true); // 가입 직후에도 상품평을 쓸 수 있게 이름 반영
 
             const batch = writeBatch(db);
             batch.set(nicknameRef, { uid: newUser.uid });
@@ -242,6 +246,42 @@ export const UserProvider = ({ children }) => {
                     );
                 }
             }
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    // 카카오로 처음 로그인한 회원의 닉네임 저장
+    const submitNickname = async (name) => {
+        const currentUser = auth.currentUser;
+        if (!currentUser || isLoading) return false;
+        setErr("");
+        setIsLoading(true);
+        try {
+            const nicknameRef = doc(db, "nicknames", name);
+            const saved = await getDoc(nicknameRef);
+            if (saved.exists() && saved.data().uid !== currentUser.uid) {
+                setErr("이미 사용 중인 닉네임입니다.");
+                return false;
+            }
+            const batch = writeBatch(db);
+            if (!saved.exists()) {
+                batch.set(nicknameRef, { uid: currentUser.uid });
+            }
+            batch.set(
+                doc(db, "users", currentUser.uid),
+                { displayName: name },
+                { merge: true },
+            );
+            await batch.commit();
+            await updateProfile(currentUser, { displayName: name });
+            await currentUser.getIdToken(true); // 상품평에 새 이름이 쓰이도록 갱신
+            setUser({ name, photoURL: currentUser.photoURL });
+            return true;
+        } catch (e) {
+            console.error("닉네임 저장 오류:", e.code);
+            setErr("닉네임을 저장하지 못했습니다. 다시 시도해주세요.");
+            return false;
         } finally {
             setIsLoading(false);
         }
@@ -340,6 +380,7 @@ export const UserProvider = ({ children }) => {
                 submitLogin,
                 submitOauth,
                 submitSignUp,
+                submitNickname,
                 resetPassword,
             }}
         >

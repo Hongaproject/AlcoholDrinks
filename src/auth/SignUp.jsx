@@ -6,8 +6,12 @@ import {
     Form,
     FormPage,
     Message,
+    Or,
     Switcher,
 } from "../Layout/FormParts";
+import { NICKNAME_ERROR, NICKNAME_RULE } from "./account";
+import KakaoButton from "./KakaoButton";
+import { kakaoEnabled } from "./kakao";
 import { useUserContext } from "./Context/UserContext";
 
 export default function SignUp() {
@@ -55,8 +59,8 @@ export default function SignUp() {
             return;
         }
 
-        if (!/^[가-힣a-zA-Z0-9_]{2,12}$/.test(nickname)) {
-            setErr("닉네임은 한글, 영문, 숫자, _로 2~12자까지 쓸 수 있습니다.");
+        if (!NICKNAME_RULE.test(nickname)) {
+            setErr(NICKNAME_ERROR);
             return;
         }
 
@@ -133,6 +137,8 @@ export default function SignUp() {
                     {isLoading ? "가입하는 중" : "회원가입"}
                 </Button>
             </Form>
+            {kakaoEnabled && <Or>또는</Or>}
+            <KakaoButton />
             <Switcher>
                 이미 계정이 있으신가요? <Link to="/login">로그인</Link>
             </Switcher>

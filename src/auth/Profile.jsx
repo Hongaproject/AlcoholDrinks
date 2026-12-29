@@ -1,7 +1,7 @@
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { auth } from "../firebase";
-import { Button, FormPage } from "../Layout/FormParts";
+import { Button, FormPage, Switcher } from "../Layout/FormParts";
 import { color } from "../styles/theme";
 import { bottleImage, showFallbackImage } from "../utils/cloudinary";
 import { useUserContext } from "./Context/UserContext";
@@ -87,7 +87,9 @@ export default function Profile() {
     return (
         <FormPage
             title={`${user.name || "회원"}님`}
-            description={auth.currentUser?.email || "내 정보"}
+            description={
+                auth.currentUser?.email || "카카오 계정으로 로그인했습니다."
+            }
             width={820}
         >
             <Heading>좋아요한 술 {savedItems.length}종</Heading>
@@ -120,6 +122,10 @@ export default function Profile() {
             <Button $plain type="button" onClick={onLogout}>
                 로그아웃
             </Button>
+            <Switcher>
+                {!user.name && <Link to="/nickname">닉네임 정하기</Link>}
+                <Link to="/withdraw">회원 탈퇴</Link>
+            </Switcher>
         </FormPage>
     );
 }

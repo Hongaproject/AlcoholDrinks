@@ -8,6 +8,9 @@ import Guide from "./Guide/Guide";
 import BrandList from "./Brand/BrandList";
 import Login from "./auth/Login";
 import SignUp from "./auth/SignUp";
+import KakaoCallback from "./auth/KakaoCallback";
+import Nickname from "./auth/Nickname";
+import Withdraw, { WithdrawDone } from "./auth/Withdraw";
 import Profile from "./auth/Profile";
 import ServiceMail from "./Section/mail/ServiceMail";
 import Error404 from "./NotFound/Error404";
@@ -97,6 +100,22 @@ function App() {
                 {
                     path: "/login",
                     element: <Login />,
+                },
+                {
+                    path: "/login/kakao",
+                    element: <KakaoCallback />,
+                },
+                {
+                    path: "/nickname",
+                    element: <Nickname />,
+                },
+                {
+                    path: "/withdraw",
+                    element: <Withdraw />,
+                },
+                {
+                    path: "/withdraw/done",
+                    element: <WithdrawDone />,
                 },
                 {
                     path: "/signup",

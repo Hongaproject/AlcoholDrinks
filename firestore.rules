@@ -59,14 +59,16 @@ service cloud.firestore {
             allow create, update: if signedIn()
                 && request.auth.uid == uid
                 && request.resource.data.get('savedItems', []).size() <= 200;
-            allow list, delete: if false;
+            allow delete: if signedIn() && request.auth.uid == uid;
+            allow list: if false;
 
-            // 좋아요 기록: 이메일 인증을 마친 본인이 상품마다 한 번만
+            // 좋아요 기록: 이메일 인증을 마쳤거나 카카오로 로그인한 본인이 상품마다 한 번만
             match /likes/{likeId} {
                 allow get: if signedIn() && request.auth.uid == uid;
                 allow create: if signedIn()
                     && request.auth.uid == uid
-                    && request.auth.token.email_verified == true
+                    && (request.auth.token.get('email_verified', false) == true
+                        || request.auth.token.firebase.sign_in_provider == 'custom')
                     && request.resource.data.keys().hasOnly(['category', 'itemId'])
                     && validCategory(request.resource.data.category)
                     && request.resource.data.itemId.matches('^[1-9][0-9]{0,2}$')
@@ -75,18 +77,21 @@ service cloud.firestore {
                 allow delete: if signedIn()
                     && request.auth.uid == uid
                     && countMoves(resource.data.category, resource.data.itemId, -1);
-                allow list, update: if false;
+                // 탈퇴할 때 내 기록을 찾아 지우기 위해 본인 목록만 허용
+                allow list: if signedIn() && request.auth.uid == uid;
+                allow update: if false;
             }
         }
 
-        // 닉네임 중복 확인: 이름 하나씩만 조회, 등록 후 변경 불가
+        // 닉네임 중복 확인: 이름 하나씩만 조회, 변경 불가, 탈퇴할 때 본인만 삭제
         match /nicknames/{name} {
             allow get: if true;
             allow create: if signedIn()
                 && request.resource.data.keys().hasOnly(['uid'])
                 && request.resource.data.uid == request.auth.uid
                 && name.size() <= 12;
-            allow list, update, delete: if false;
+            allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+            allow list, update: if false;
         }
 
         // 상품평: 누구나 읽기, 작성자 본인만 수정·삭제

@@ -11,6 +11,7 @@ import {
     Switcher,
     TextButton,
 } from "../Layout/FormParts";
+import KakaoButton from "./KakaoButton";
 import { useUserContext } from "./Context/UserContext";
 
 export default function Login() {
@@ -98,6 +99,7 @@ export default function Login() {
                 비밀번호를 잊으셨나요?
             </TextButton>
             <Or>또는</Or>
+            <KakaoButton />
             <Button
                 $plain
                 type="button"

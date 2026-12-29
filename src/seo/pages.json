@@ -112,5 +112,29 @@
         "description": "로그인한 본인만 볼 수 있는 페이지입니다.",
         "image": "home",
         "noindex": true
+    },
+    "/login/kakao": {
+        "title": "카카오 로그인 | 대한민국 모든 주류",
+        "description": "카카오 계정을 확인합니다.",
+        "image": "home",
+        "noindex": true
+    },
+    "/nickname": {
+        "title": "닉네임 정하기 | 대한민국 모든 주류",
+        "description": "상품평에 보일 이름을 정하는 페이지입니다.",
+        "image": "home",
+        "noindex": true
+    },
+    "/withdraw": {
+        "title": "회원 탈퇴 | 대한민국 모든 주류",
+        "description": "로그인한 본인만 쓸 수 있는 페이지입니다.",
+        "image": "home",
+        "noindex": true
+    },
+    "/withdraw/done": {
+        "title": "탈퇴 완료 | 대한민국 모든 주류",
+        "description": "계정과 남긴 정보를 모두 지웠습니다.",
+        "image": "home",
+        "noindex": true
     }
 }

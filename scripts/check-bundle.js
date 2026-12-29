@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 const buildDir = path.resolve(process.env.BUILD_PATH || "build");
-const FORBIDDEN = /API_SECRET|PRIVATE KEY|CLOUDINARY_API_KEY/;
+const FORBIDDEN = /API_SECRET|CLIENT_SECRET|PRIVATE KEY|CLOUDINARY_API_KEY/;
 
 const listFiles = (dir) =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

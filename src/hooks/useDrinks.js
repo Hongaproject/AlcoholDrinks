@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { db } from "../firebase";
 import { DAY, readCache, writeCache } from "../utils/cache";
 
-export const CATEGORIES = ["soju", "beer", "makgeolli", "liquor", "new"];
+export const CATEGORIES = ["soju", "beer", "makgeolli", "liquor"];
 
 export const CATEGORY_LABEL = {
     all: "전체",
@@ -11,10 +11,9 @@ export const CATEGORY_LABEL = {
     beer: "맥주",
     makgeolli: "막걸리",
     liquor: "증류주",
-    new: "신제품",
 };
 
-const CACHE_KEY = "drinks-v4";
+const CACHE_KEY = "drinks-v5";
 let cache = null; // 한 번 읽은 상품은 페이지를 옮겨도 다시 읽지 않음
 
 const loadCategory = async (category) => {

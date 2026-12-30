@@ -188,13 +188,6 @@ export default function DrinksDetail() {
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
 
-    // 신제품에 있는 술이 원래 종류에도 있으면 그쪽을 대표 주소로 사용
-    const original =
-        category === "new" &&
-        drinks.find(
-            (item) =>
-                item.category !== "new" && item.name === alcoholItem?.name,
-        );
     const notFound = !loading && !error && !alcoholItem;
     useSeo(
         alcoholItem
@@ -203,9 +196,7 @@ export default function DrinksDetail() {
                       ...alcoholItem,
                       intro: firstSentence(alcoholItem.discription),
                   }),
-                  canonical: original
-                      ? `/brand/detail/${original.category}/${original.id}`
-                      : `/brand/detail/${category}/${id}`,
+                  canonical: `/brand/detail/${category}/${id}`,
               }
             : notFound
               ? { title: "없는 상품 | 대한민국 모든 주류", noindex: true }

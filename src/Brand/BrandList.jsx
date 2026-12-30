@@ -381,12 +381,10 @@ export default function BrandList({ category }) {
         loadFavoriteCounts();
     }, [loadFavoriteCounts]);
 
-    // 신제품은 다른 카테고리와 겹치므로 전체에서는 제외
     const counts = useMemo(() => {
-        const result = { all: 0 };
+        const result = { all: drinks.length };
         drinks.forEach((item) => {
             result[item.category] = (result[item.category] || 0) + 1;
-            if (item.category !== "new") result.all += 1;
         });
         return result;
     }, [drinks]);
@@ -396,10 +394,7 @@ export default function BrandList({ category }) {
         const keyword = query.trim().toLowerCase();
 
         const result = drinks.filter((item) => {
-            const inCategory =
-                category === "all"
-                    ? item.category !== "new"
-                    : item.category === category;
+            const inCategory = category === "all" || item.category === category;
             const inBand =
                 bandId === "all" ||
                 parseAlcohol(item.alcohol).some(

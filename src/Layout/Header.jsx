@@ -255,12 +255,9 @@ function SearchDialog({ onClose }) {
     }, [onClose]);
 
     const keyword = search.trim().toLowerCase();
-    // 신제품은 다른 카테고리에도 있으므로 검색 결과에서 제외
     const results = keyword
-        ? drinks.filter(
-              ({ category, name = "", company = "" }) =>
-                  category !== "new" &&
-                  `${name} ${company}`.toLowerCase().includes(keyword),
+        ? drinks.filter(({ name = "", company = "" }) =>
+              `${name} ${company}`.toLowerCase().includes(keyword),
           )
         : [];
 

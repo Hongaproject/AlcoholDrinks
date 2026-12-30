@@ -2,7 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const CATEGORIES = ["soju", "beer", "makgeolli", "liquor", "new"];
+const CATEGORIES = ["soju", "beer", "makgeolli", "liquor"];
 
 const dataDir = path.join(__dirname, "../../public/db");
 

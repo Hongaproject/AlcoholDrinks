@@ -1,4 +1,12 @@
 {
+    "redirects": [
+        { "source": "/brand/new", "destination": "/brand/all", "permanent": true },
+        { "source": "/brand/detail/new/1", "destination": "/brand/detail/soju/18", "permanent": true },
+        { "source": "/brand/detail/new/2", "destination": "/brand/detail/soju/19", "permanent": true },
+        { "source": "/brand/detail/new/3", "destination": "/brand/detail/beer/8", "permanent": true },
+        { "source": "/brand/detail/new/4", "destination": "/brand/detail/soju/20", "permanent": true },
+        { "source": "/brand/detail/new/5", "destination": "/brand/detail/soju/21", "permanent": true }
+    ],
     "headers": [
         {
             "source": "/(.*)",

@@ -13,7 +13,6 @@ const CATEGORY_NAME = {
     beer: "맥주",
     makgeolli: "막걸리",
     liquor: "증류주",
-    new: "신제품",
 };
 
 const escapeHtml = (text) =>
@@ -97,18 +96,9 @@ async function generate() {
     }
     for (const item of products) {
         const url = `/brand/detail/${item.category}/${item.id}`;
-        // 신제품에 있는 술이 원래 종류에도 있으면 그쪽을 대표 주소로 사용
-        const original =
-            item.category === "new" &&
-            products.find(
-                ({ category, name }) =>
-                    category !== "new" && name === item.name,
-            );
         all[url] = {
             ...productSeo(item),
-            image: item.category === "new" ? "home" : item.category,
-            canonical:
-                original && `/brand/detail/${original.category}/${original.id}`,
+            image: item.category,
             structured: breadcrumb([
                 [NAME, "/"],
                 [CATEGORY_NAME[item.category], `/brand/${item.category}`],

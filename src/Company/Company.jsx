@@ -109,8 +109,7 @@ export default function Company() {
                 <CardGrid $min={270}>
                     {companies.map((item) => {
                         const products = drinks.filter(
-                            ({ category, company }) =>
-                                category !== "new" && company === item.maker,
+                            ({ company }) => company === item.maker,
                         );
                         return (
                             <Card key={item.name}>

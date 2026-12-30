@@ -4,7 +4,6 @@ const LABEL = {
     beer: "맥주",
     makgeolli: "막걸리",
     liquor: "증류주",
-    new: "신제품",
 };
 
 export function productSeo({ category, name, company, alcohol, netw, intro }) {

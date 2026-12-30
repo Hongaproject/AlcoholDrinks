@@ -1,4 +1,8 @@
-import { RouterProvider, createBrowserRouter } from "react-router-dom";
+import {
+    Navigate,
+    RouterProvider,
+    createBrowserRouter,
+} from "react-router-dom";
 import Section from "./Section/Section";
 import Layout from "./Layout/Layout";
 import Story from "./Story/Story";
@@ -14,6 +18,15 @@ import Withdraw, { WithdrawDone } from "./auth/Withdraw";
 import Profile from "./auth/Profile";
 import ServiceMail from "./Section/mail/ServiceMail";
 import Error404 from "./NotFound/Error404";
+
+// 없앤 신제품 상세 페이지의 옛 주소 → 원래 상품
+const MOVED = {
+    1: "soju/18",
+    2: "soju/19",
+    3: "beer/8",
+    4: "soju/20",
+    5: "soju/21",
+};
 
 function App() {
     const router = createBrowserRouter([
@@ -66,9 +79,14 @@ function App() {
                     element: <BrandList category="makgeolli" />,
                 },
                 {
+                    // 없앤 신제품 목록의 옛 주소
                     path: "/brand/new",
-                    element: <BrandList category="new" />,
+                    element: <Navigate to="/brand/all" replace />,
                 },
+                ...Object.entries(MOVED).map(([id, to]) => ({
+                    path: `/brand/detail/new/${id}`,
+                    element: <Navigate to={`/brand/detail/${to}`} replace />,
+                })),
                 {
                     path: "/brand/detail/:category/:id",
                     element: <DrinksDetail />,

@@ -100,6 +100,11 @@ export default function Comments({ category, productId, newText }) {
                     hasNext: snapshot.docs.length > PAGE_SIZE,
                     last: docs[docs.length - 1],
                 };
+                // 방금 써서 앞 페이지에 붙여 둔 글이 두 번 보이지 않게 뺌
+                const ids = new Set(docs.map((item) => item.id));
+                Object.values(pages.current).forEach((other) => {
+                    other.texts = other.texts.filter(({ id }) => !ids.has(id));
+                });
                 pages.current[currentPage] = page;
                 setTexts(page.texts);
                 setHasNext(page.hasNext);

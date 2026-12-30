@@ -32,7 +32,6 @@ const uploadToFirestore = async () => {
         "brandbeer",
         "brandmakgeolli",
         "brandliquor",
-        "brandnew",
         "company",
     ];
 
